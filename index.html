@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <!--
+    Mobile meta tags: we lock zoom and go full-bleed because pinch-zooming in
+    the middle of a fight is the worst. viewport-fit=cover lets us use the
+    iPhone notch area (we pad around it in CSS with env(safe-area-inset-*)).
+  -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="description" content="Bounce Back: a retro arena brawler for Hack Club Harvest. Every time you get knocked out you come back stronger, with a ghost of your past life fighting beside you." />
+  <title>Bounce Back: Retro Arena</title>
+
+  <!--
+    Fonts: "Press Start 2P" is the classic arcade font for big headings,
+    and "VT323" (an old terminal font) is way easier to read for the small
+    text. Using Press Start for everything got tiring on the eyes fast.
+  -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+
+  <!--
+    No bundler, no npm install. We just map "three" to a CDN build so the
+    game runs from any static server (and on itch.io, which is a jam rule).
+  -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!--
+    Lobby backdrop. The WebGL canvas is transparent in the lobby, so this
+    shows through behind the character. It's a striped pixel sunset with a
+    sun and some hills, in the Harvest jam colours (pure CSS, no images).
+  -->
+  <div id="lobby-backdrop" class="lobby-backdrop" aria-hidden="true">
+    <div class="pixel-sun"></div>
+    <div class="pixel-hills far"></div>
+    <div class="pixel-hills near"></div>
+    <div class="pixel-ground"></div>
+  </div>
+
+  <!-- CRT screen effect: scanlines + dark corners. pointer-events:none so it never eats clicks. -->
+  <div class="crt-overlay" aria-hidden="true"></div>
+
+  <!-- Three.js puts its <canvas> in here -->
+  <div id="game-container"></div>
+  <!-- Hidden 1px YouTube player for the music (see audio.js for the fallback plan) -->
+  <div id="yt-music-player" style="position:fixed;width:1px;height:1px;opacity:0.001;pointer-events:none;bottom:0;right:0;"></div>
+
+  <!-- ============ IN-GAME HUD ============ -->
+  <!-- Laid out like an old arcade cabinet: stats on the left, health in the middle, menu on the right. -->
+  <div id="hud" class="hidden">
+    <div class="hud-top">
+      <div class="hud-left">
+        <div class="hud-tag">
+          <span class="tag-label">Wave</span>
+          <span id="wave-num" class="tag-value">1</span>
+        </div>
+        <div class="hud-tag">
+          <span class="tag-label">Score</span>
+          <span id="score-num" class="tag-value">0</span>
+        </div>
+        <div class="hud-tag sword-tag">
+          <span class="tag-label">Weapon</span>
+          <span id="hud-sword-name" class="tag-value small">Iron Broadsword</span>
+        </div>
+      </div>
+
+      <div id="hud-hp-box" class="hud-center">
+        <div class="hp-header">
+          <span>HP</span>
+          <span id="hp-text">100 / 100</span>
+        </div>
+        <div class="hp-bar-track">
+          <div id="hp-bar-fill" class="hp-bar-fill"></div>
+          <!-- The segment lines are drawn by CSS on top of the fill, so the bar looks like chunky blocks -->
+        </div>
+        <div class="ability-row">
+          <div class="ability-item">
+            <span>DASH [SHIFT]</span>
+            <div class="mini-track"><div id="dash-bar-fill" class="mini-fill dash"></div></div>
+          </div>
+          <div class="ability-item">
+            <span>SLAM [E]</span>
+            <div class="mini-track"><div id="slam-bar-fill" class="mini-fill slam"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <div class="hud-tag accent-gold">
+          <span class="tag-label">Bounces</span>
+          <span id="bounce-num" class="tag-value">0</span>
+        </div>
+        <div class="hud-tag accent-lime">
+          <span class="tag-label">Echoes</span>
+          <span id="echo-num" class="tag-value">0</span>
+        </div>
+        <button id="hud-music-btn" class="hud-menu-btn icon-only" title="Toggle Music" aria-label="Toggle Music">
+          <span id="hud-music-icon">♪</span>
+        </button>
+        <button id="hud-menu-btn" class="hud-menu-btn">MENU [P]</button>
+      </div>
+    </div>
+
+    <div id="wave-banner" class="wave-banner hidden">
+      <div id="wave-banner-title">WAVE 1</div>
+      <div id="wave-banner-sub">Clear the Arena</div>
+    </div>
+
+    <div id="bounce-flash" class="bounce-flash hidden">
+      <div class="bounce-flash-text">BOUNCE BACK!</div>
+      <div class="bounce-flash-sub">ECHO ALLY DEPLOYED</div>
+    </div>
+
+    <!-- We keep the controls on screen the whole time. Jam players only give a game a minute or two, so nobody should have to go hunting for how to play. -->
+    <div class="controls-strip">
+      <span><b>WASD</b> MOVE</span>
+      <span><b>MOUSE</b> AIM</span>
+      <span><b>CLICK/J</b> SLASH</span>
+      <span><b>SPACE</b> JUMP</span>
+      <span><b>SHIFT</b> DASH</span>
+      <span><b>E</b> SLAM</span>
+      <span><b>P/ESC</b> MENU</span>
+    </div>
+
+    <!-- Mobile Touch Controls (auto-shown on touch devices) -->
+    <!-- A virtual joystick on the left thumb and action buttons on the right thumb, the same layout most mobile action games use. -->
+    <div id="mobile-controls" class="mobile-controls" aria-hidden="true">
+      <div id="touch-joystick" class="touch-joystick">
+        <div class="touch-joystick-ring"></div>
+        <div id="touch-joystick-knob" class="touch-joystick-knob"></div>
+      </div>
+
+      <div id="touch-actions" class="touch-actions">
+        <button id="touch-slam-btn" class="touch-btn slam" type="button">SLAM</button>
+        <button id="touch-dash-btn" class="touch-btn dash" type="button">DASH</button>
+        <button id="touch-jump-btn" class="touch-btn jump" type="button">JUMP</button>
+        <button id="touch-slash-btn" class="touch-btn slash" type="button">HIT</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ LOBBY / TITLE SCREEN ============ -->
+  <!-- Your character stands in the middle (rendered in 3D), with menus around the edges like an old console title screen. -->
+  <div id="start-screen" class="lobby-screen">
+    <div class="lobby-topbar">
+      <div class="profile-box">
+        <div class="profile-avatar" aria-hidden="true">P1</div>
+        <div class="profile-meta">
+          <div class="profile-name">ARENA CHALLENGER</div>
+          <div id="lobby-best-stats" class="profile-sub">Best Wave: 1 • High Score: 0</div>
+        </div>
+      </div>
+
+      <div class="lobby-top-icons">
+        <button id="top-music-btn" class="icon-tile" title="Toggle Music" aria-label="Toggle Music">
+          <span id="top-music-icon">♪</span>
+        </button>
+        <button id="top-saves-btn" class="icon-tile" title="Saved Runs" aria-label="Saved Runs">
+          <span>SAVES</span>
+          <small id="top-saves-count">0</small>
+        </button>
+        <button id="top-fullscreen-btn" class="icon-tile" title="Fullscreen" aria-label="Fullscreen">
+          <span>[ ]</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Left Side Navigation & Loadout Box -->
+    <div class="lobby-left">
+      <div class="lobby-info-box">
+        <h1 class="info-logo">BOUNCE<br /><span>BACK!</span></h1>
+        <p class="info-desc">
+          Get knocked out and you don't lose. You <b>bounce back</b>: a shockwave knocks enemies away, a <b>Past-Life Echo</b> joins your side, and you pick a power-up.
+        </p>
+        <div class="equipped-preview">
+          <div class="eq-label">Equipped</div>
+          <div id="lobby-sword-title" class="eq-name">Iron Broadsword</div>
+          <div id="lobby-sword-stats" class="eq-stats">100% Damage • 3.4m Reach • 100% Speed</div>
+        </div>
+      </div>
+
+      <div class="lobby-nav-tiles">
+        <button id="start-armory-btn" class="tile-btn tile-amber">
+          <div class="tile-icon" aria-hidden="true">†</div>
+          <div class="tile-label">ARMORY</div>
+        </button>
+        <button id="start-saves-btn" class="tile-btn tile-slate">
+          <div class="tile-icon" aria-hidden="true">▤</div>
+          <div class="tile-label">SAVES</div>
+        </button>
+      </div>
+    </div>
+
+    <!-- Center Character Drag Hint -->
+    <div class="character-stage-label">
+      <span>◄ DRAG TO SPIN ►</span>
+    </div>
+
+    <!-- Right Side Vertical Blade Rack -->
+    <div class="lobby-right">
+      <div class="blade-rack-header">
+        <div class="rack-title">WEAPONS</div>
+        <div class="rack-sub">click to equip</div>
+      </div>
+      <div id="lobby-sword-rack" class="blade-rack-list"></div>
+    </div>
+
+    <!-- Bottom Bar -->
+    <div class="lobby-bottom">
+      <div class="lobby-badge-pass">
+        <div class="pass-inner">
+          <span>INFINITE</span>
+          <strong>REVIVES</strong>
+        </div>
+      </div>
+
+      <div class="play-cluster">
+        <div class="mode-selector">
+          <div class="mode-top">
+            <span>1 PLAYER</span>
+          </div>
+          <div class="mode-bottom">
+            <div class="picked-label">WEAPON</div>
+            <div id="mode-sword-label" class="picked-val">Iron Broadsword</div>
+          </div>
+        </div>
+
+        <div class="play-wrap">
+          <button id="start-btn" class="big-play-btn">PLAY</button>
+          <!-- The blinking text is pure nostalgia. Every arcade attract screen had it. -->
+          <div class="press-start" aria-hidden="true">PRESS START</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ PAUSE / SAVES / ARMORY ============ -->
+  <!-- One panel with three tabs instead of three separate screens. It's less UI to build and fewer ways to get stuck in a menu. -->
+  <div id="pause-screen" class="overlay hidden">
+    <div class="panel pause-panel">
+      <div class="panel-header">
+        <div>
+          <div class="kicker">- PAUSED -</div>
+          <h2 class="panel-title">MENU</h2>
+        </div>
+        <div class="tab-bar">
+          <button id="tab-system-btn" class="tab-btn active">MATCH</button>
+          <button id="tab-saves-btn" class="tab-btn">SAVES</button>
+          <button id="tab-armory-btn" class="tab-btn">ARMORY</button>
+        </div>
+      </div>
+
+      <div id="tab-system" class="tab-content">
+        <div id="pause-stats-strip" class="stats-strip"></div>
+
+        <div class="menu-grid">
+          <button id="resume-btn" class="btn btn-primary">► RESUME</button>
+          <button id="save-btn" class="btn btn-secondary">SAVE RUN</button>
+          <button id="open-saves-btn" class="btn btn-outline">LOAD RUN</button>
+          <button id="restart-btn" class="btn btn-danger">RESTART</button>
+          <button id="main-menu-btn" class="btn btn-outline" style="grid-column: 1 / -1;">QUIT TO TITLE</button>
+        </div>
+        <div id="save-status" class="save-status"></div>
+      </div>
+
+      <div id="tab-saves" class="tab-content hidden">
+        <div id="saves-list" class="saves-list"></div>
+        <div class="saves-footer">
+          <div class="saves-footer-left">
+            <button id="saves-new-save-btn" class="btn btn-primary">SAVE RUN</button>
+            <button id="clear-saves-btn" class="btn btn-danger">CLEAR ALL</button>
+          </div>
+          <button id="saves-back-btn" class="btn btn-outline">BACK</button>
+        </div>
+      </div>
+
+      <div id="tab-armory" class="tab-content hidden">
+        <div id="armory-grid" class="armory-grid"></div>
+        <div class="armory-footer">
+          <button id="armory-back-btn" class="btn btn-outline">BACK</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bounce Back Perk Selection -->
+  <!-- A "pick 1 of 3" screen, roguelike style, so every death changes your build a little. -->
+  <div id="perk-screen" class="overlay hidden">
+    <div class="panel perk-panel">
+      <div class="kicker gold">*** BOUNCE BACK ***</div>
+      <h2 class="panel-title">CHOOSE A POWER-UP</h2>
+      <div id="perk-cards" class="perk-cards"></div>
+      <div class="hint-line">Click a card or press <b>1</b>, <b>2</b>, or <b>3</b></div>
+    </div>
+  </div>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

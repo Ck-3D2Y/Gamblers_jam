@@ -1,0 +1,1586 @@
+/* ============================================================
+   BOUNCE BACK: retro skin
+   ============================================================
+   The old stylesheet was a slick modern look (skewed panels, smooth
+   bouncy easing, film grain, gradients). For the jam we wanted it to
+   feel like an old console game instead, so this is a full rewrite with
+   the same class names (main.js builds some of this markup, so we
+   couldn't rename anything).
+
+   The rules we stuck to for the retro feel:
+     1. No rounded corners, no blur, no soft shadows. Everything is hard
+        pixels and solid offset shadows.
+     2. No smooth easing. Animations use steps() so they "tick" like
+        sprite animations on old hardware.
+     3. A small, fixed palette taken from the Hack Club Harvest jam page
+        (mustard / cream / rust / leaf) plus dark purples for contrast.
+     4. Pixel fonts only. Press Start 2P for headings, VT323 for reading.
+   ============================================================ */
+
+:root {
+  /* Harvest jam palette (same hex values as HARVEST in src/retro.js) */
+  --mustard: #ffbd01;
+  --mustard-dark: #c48f00;
+  --cream: #ffeb87;
+  --rust: #c15212;
+  --rust-dark: #7f3309;
+  --leaf: #6e9f16;
+  --leaf-dark: #3d5a0a;
+  --berry: #d9413a;
+  --bone: #f4ead2;
+
+  /* Dark tones so the bright colours actually pop */
+  --ink: #0d0a12;
+  --night: #1a1226;
+  --plum: #3b2440;
+  --plum-light: #5a3a5e;
+  --muted: #b9a6b8;
+
+  --font-display: 'Press Start 2P', monospace;
+  --font-ui: 'VT323', monospace;
+
+  /* One "pixel" of UI chrome. Everything is a multiple of this so the
+     borders and shadows stay on the same chunky grid. */
+  --px: 4px;
+
+  /* The classic notched pixel border: four one-sided shadows leave the
+     corners empty, which reads as a "rounded" corner in pixel art. The
+     last shadow is the hard drop shadow. */
+  --pixel-border:
+    0 calc(var(--px) * -1) 0 0 var(--ink),
+    0 var(--px) 0 0 var(--ink),
+    calc(var(--px) * -1) 0 0 0 var(--ink),
+    var(--px) 0 0 0 var(--ink),
+    calc(var(--px) * 2) calc(var(--px) * 2) 0 var(--px) rgba(0, 0, 0, 0.55);
+
+  --pixel-border-light:
+    0 calc(var(--px) * -1) 0 0 var(--bone),
+    0 var(--px) 0 0 var(--bone),
+    calc(var(--px) * -1) 0 0 0 var(--bone),
+    var(--px) 0 0 0 var(--bone),
+    calc(var(--px) * 2) calc(var(--px) * 2) 0 var(--px) rgba(0, 0, 0, 0.55);
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  user-select: none;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--night);
+  font-family: var(--font-ui);
+  font-size: 20px;
+  color: var(--bone);
+  touch-action: none;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  /* Turn off font smoothing so the pixel fonts stay crisp instead of fuzzy */
+  -webkit-font-smoothing: none;
+  -moz-osx-font-smoothing: grayscale;
+  font-smooth: never;
+}
+
+/* ================= LOBBY BACKDROP =================
+   A pixel sunset built from hard colour stops (no smooth gradient!).
+   Each band is one flat colour, the same way old games faked gradients
+   with only a few colours to work with. */
+.lobby-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  background: linear-gradient(
+    to bottom,
+    var(--night) 0 16%,
+    #2a1838 16% 26%,
+    var(--plum) 26% 34%,
+    #6b2f4a 34% 41%,
+    #9a3a3a 41% 47%,
+    var(--rust) 47% 53%,
+    #e2771a 53% 58%,
+    var(--mustard) 58% 62%,
+    var(--cream) 62% 64%
+  );
+}
+
+/* Big chunky sun with the "blinds" stripes cut through it */
+.pixel-sun {
+  position: absolute;
+  left: 50%;
+  top: 30%;
+  width: 260px;
+  height: 260px;
+  transform: translateX(-50%);
+  background: linear-gradient(to bottom, var(--cream) 0 35%, var(--mustard) 35% 70%, #e2771a 70%);
+  /* An octagon with stepped corners reads as "pixel circle" */
+  clip-path: polygon(
+    30% 0, 70% 0, 70% 5%, 85% 5%, 85% 15%, 95% 15%, 95% 30%, 100% 30%,
+    100% 70%, 95% 70%, 95% 85%, 85% 85%, 85% 95%, 70% 95%, 70% 100%,
+    30% 100%, 30% 95%, 15% 95%, 15% 85%, 5% 85%, 5% 70%, 0 70%,
+    0 30%, 5% 30%, 5% 15%, 15% 15%, 15% 5%, 30% 5%
+  );
+  -webkit-mask: repeating-linear-gradient(to bottom, #000 0 18px, transparent 18px 24px);
+  mask: repeating-linear-gradient(to bottom, #000 0 18px, transparent 18px 24px);
+  /* Slow "breathing" in 2 steps, like a 2-frame idle animation */
+  animation: sunPulse 2.4s steps(2) infinite;
+}
+
+@keyframes sunPulse {
+  0% { top: 30%; }
+  100% { top: 31%; }
+}
+
+.pixel-hills {
+  position: absolute;
+  left: 0;
+  right: 0;
+}
+
+/* Stepped polygons = blocky hills. Two layers fake some parallax depth. */
+.pixel-hills.far {
+  bottom: 30%;
+  height: 16%;
+  background: var(--plum-light);
+  clip-path: polygon(
+    0 100%, 0 60%, 6% 60%, 6% 40%, 14% 40%, 14% 20%, 22% 20%, 22% 45%,
+    32% 45%, 32% 30%, 42% 30%, 42% 55%, 55% 55%, 55% 25%, 63% 25%, 63% 10%,
+    72% 10%, 72% 35%, 82% 35%, 82% 50%, 90% 50%, 90% 30%, 100% 30%, 100% 100%
+  );
+}
+
+.pixel-hills.near {
+  bottom: 28%;
+  height: 12%;
+  background: var(--leaf-dark);
+  clip-path: polygon(
+    0 100%, 0 40%, 10% 40%, 10% 20%, 20% 20%, 20% 50%, 34% 50%, 34% 30%,
+    46% 30%, 46% 60%, 60% 60%, 60% 25%, 74% 25%, 74% 45%, 88% 45%, 88% 15%,
+    100% 15%, 100% 100%
+  );
+}
+
+/* Ground with a 2-colour checker dither, the oldest trick for "texture"
+   when you only have a handful of colours. */
+.pixel-ground {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 28%;
+  background-color: var(--leaf);
+  background-image:
+    linear-gradient(45deg, var(--leaf-dark) 25%, transparent 25%, transparent 75%, var(--leaf-dark) 75%),
+    linear-gradient(45deg, var(--leaf-dark) 25%, transparent 25%, transparent 75%, var(--leaf-dark) 75%);
+  background-size: 8px 8px;
+  background-position: 0 0, 4px 4px;
+  border-top: 8px solid var(--mustard);
+}
+
+/* ================= CRT OVERLAY =================
+   Scanlines + darker corners, layered over everything. It's subtle on
+   purpose. Cranked up it looked cool for 5 seconds and then you
+   couldn't read the HUD. */
+.crt-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(to bottom, rgba(0, 0, 0, 0.08) 0 1px, transparent 1px 3px),
+    radial-gradient(ellipse at center, transparent 65%, rgba(0, 0, 0, 0.22) 100%);
+}
+
+#game-container {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+}
+
+/* main.js renders the 3D scene at a tiny resolution and stretches it.
+   This keeps the browser from blurring it when it stretches. */
+#game-container canvas {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* Shared button reset so every button starts from the same blank slate */
+button {
+  font-family: var(--font-display);
+  border: none;
+  border-radius: 0;
+  cursor: pointer;
+}
+
+/* ================= LOBBY SCREEN ================= */
+.lobby-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 12;
+  pointer-events: none; /* let drags fall through to the canvas so you can spin the character */
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 22px 26px 26px;
+}
+
+.lobby-topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+
+.profile-box {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--night);
+  padding: 8px 16px 8px 8px;
+  box-shadow: var(--pixel-border);
+}
+
+.profile-avatar {
+  width: 44px;
+  height: 44px;
+  background: var(--mustard);
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: inset -4px -4px 0 var(--mustard-dark);
+}
+
+.profile-name {
+  font-family: var(--font-display);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.profile-sub {
+  font-size: 18px;
+  color: var(--mustard);
+}
+
+.lobby-top-icons {
+  display: flex;
+  gap: 16px;
+}
+
+.icon-tile {
+  pointer-events: auto;
+  background: var(--night);
+  color: var(--bone);
+  min-width: 48px;
+  height: 44px;
+  padding: 0 12px;
+  font-size: 11px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  box-shadow: var(--pixel-border);
+}
+
+#top-music-icon, #hud-music-icon {
+  font-family: var(--font-ui);
+  font-size: 28px;
+  line-height: 1;
+}
+
+.icon-tile small {
+  font-size: 11px;
+  color: var(--mustard);
+}
+
+/* Hover = jump up-left by one UI pixel, press = push down-right.
+   No transition on purpose: instant snaps feel more "8-bit". */
+.icon-tile:hover {
+  background: var(--plum);
+  transform: translate(-2px, -2px);
+}
+
+.icon-tile:active {
+  transform: translate(2px, 2px);
+}
+
+/* Left Side Panel & Tiles */
+.lobby-left {
+  position: absolute;
+  left: 30px;
+  top: 106px;
+  display: flex;
+  align-items: center;
+  gap: 22px;
+}
+
+.lobby-info-box {
+  pointer-events: auto;
+  width: 310px;
+  background: var(--night);
+  padding: 20px;
+  box-shadow: var(--pixel-border);
+}
+
+/* The logo gets a hard 2-layer drop shadow, which is the classic arcade title look */
+.info-logo {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 30px;
+  line-height: 1.2;
+  margin-bottom: 14px;
+  color: var(--bone);
+  text-shadow: 3px 3px 0 var(--rust), 6px 6px 0 var(--ink);
+}
+
+.info-logo span {
+  color: var(--mustard);
+}
+
+.info-desc {
+  font-size: 19px;
+  line-height: 1.15;
+  color: var(--muted);
+  margin-bottom: 14px;
+}
+
+.info-desc b {
+  color: var(--cream);
+  font-weight: 400;
+}
+
+.equipped-preview {
+  background: var(--plum);
+  padding: 10px 12px;
+  border-left: 8px solid var(--leaf);
+}
+
+.eq-label {
+  font-family: var(--font-display);
+  font-size: 8px;
+  color: var(--mustard);
+  text-transform: uppercase;
+}
+
+.eq-name {
+  font-family: var(--font-display);
+  font-size: 12px;
+  margin: 6px 0 4px;
+}
+
+.eq-stats {
+  font-size: 18px;
+  color: var(--muted);
+}
+
+.lobby-nav-tiles {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.tile-btn {
+  pointer-events: auto;
+  width: 104px;
+  height: 96px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: space-between;
+  padding: 0;
+  overflow: hidden;
+  box-shadow: var(--pixel-border);
+}
+
+.tile-btn:hover {
+  transform: translate(-2px, -2px);
+  filter: brightness(1.15);
+}
+
+.tile-btn:active {
+  transform: translate(2px, 2px);
+}
+
+.tile-amber {
+  background: var(--mustard);
+  color: var(--ink);
+}
+
+.tile-slate {
+  background: var(--rust);
+  color: var(--bone);
+}
+
+.tile-icon {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-ui);
+  font-size: 44px;
+  line-height: 1;
+}
+
+.tile-label {
+  background: var(--ink);
+  font-family: var(--font-display);
+  font-size: 9px;
+  color: var(--bone);
+  padding: 7px 4px;
+  text-align: center;
+}
+
+/* Center Character Drag Hint */
+.character-stage-label {
+  position: absolute;
+  bottom: 150px;
+  left: 56%;
+  transform: translateX(-50%);
+  background: var(--ink);
+  padding: 6px 12px;
+  font-family: var(--font-display);
+  font-size: 8px;
+  color: var(--cream);
+}
+
+/* Right Side Vertical Weapon Rack */
+.lobby-right {
+  position: absolute;
+  right: 30px;
+  top: 100px;
+  width: 190px;
+  pointer-events: auto;
+  background: var(--night);
+  padding: 12px;
+  box-shadow: var(--pixel-border);
+}
+
+.blade-rack-header {
+  text-align: center;
+  margin-bottom: 10px;
+}
+
+.rack-title {
+  font-family: var(--font-display);
+  font-size: 11px;
+  color: var(--mustard);
+}
+
+.rack-sub {
+  font-size: 17px;
+  color: var(--muted);
+}
+
+.blade-rack-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.rack-slot {
+  height: 56px;
+  background: var(--plum);
+  border: 4px solid var(--plum-light);
+  padding: 4px 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.rack-slot:hover {
+  border-color: var(--bone);
+  transform: translateX(-4px);
+}
+
+.rack-slot.equipped {
+  background: var(--leaf-dark);
+  border-color: var(--mustard);
+}
+
+.rack-slot.locked {
+  background: var(--ink);
+  border-color: #241a2c;
+}
+
+.slot-info {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  min-width: 0;
+}
+
+.slot-name {
+  font-family: var(--font-display);
+  font-size: 8px;
+  line-height: 1.4;
+  color: var(--bone);
+}
+
+.slot-sub {
+  font-family: var(--font-ui);
+  font-size: 15px;
+  line-height: 1;
+  color: var(--muted);
+}
+
+.slot-badge {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  background: var(--ink);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-ui);
+  font-size: 20px;
+  color: var(--mustard);
+}
+
+.rack-slot.locked .slot-badge {
+  color: var(--berry);
+}
+
+/* Bottom Bar */
+.lobby-bottom {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  margin-top: auto;
+}
+
+/* A crooked "sticker", like the promo stickers on old game boxes */
+.lobby-badge-pass {
+  background: var(--berry);
+  color: var(--bone);
+  padding: 10px 14px;
+  transform: rotate(-8deg);
+  box-shadow: var(--pixel-border);
+  margin-left: 270px;
+}
+
+.pass-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-family: var(--font-display);
+  line-height: 1.5;
+}
+
+.pass-inner span {
+  font-size: 8px;
+}
+
+.pass-inner strong {
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.play-cluster {
+  pointer-events: auto;
+  display: flex;
+  align-items: stretch;
+  gap: 20px;
+}
+
+.mode-selector {
+  width: 220px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.mode-top {
+  background: var(--plum);
+  padding: 8px 16px;
+  font-family: var(--font-display);
+  font-size: 10px;
+  text-align: center;
+  box-shadow: var(--pixel-border);
+}
+
+.mode-bottom {
+  background: var(--night);
+  padding: 10px 16px;
+  box-shadow: var(--pixel-border);
+}
+
+.picked-label {
+  font-family: var(--font-display);
+  font-size: 8px;
+  color: var(--mustard);
+}
+
+.picked-val {
+  font-family: var(--font-display);
+  font-size: 11px;
+  margin-top: 6px;
+  color: var(--bone);
+}
+
+.play-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+/* The big PLAY button: chunky, with a darker "bevel" on the bottom-right
+   (inset shadow), the same fake-3D trick old UIs used for buttons. */
+.big-play-btn {
+  width: 250px;
+  flex: 1;
+  min-height: 84px;
+  background: var(--mustard);
+  color: var(--ink);
+  font-size: 34px;
+  box-shadow:
+    inset -6px -6px 0 var(--mustard-dark),
+    inset 6px 6px 0 var(--cream),
+    var(--pixel-border);
+}
+
+.big-play-btn:hover {
+  background: var(--cream);
+  transform: translate(-2px, -2px);
+}
+
+.big-play-btn:active {
+  transform: translate(3px, 3px);
+  box-shadow:
+    inset 6px 6px 0 var(--mustard-dark),
+    var(--pixel-border);
+}
+
+/* steps(1) = hard on/off blink, no fade. */
+.press-start {
+  font-family: var(--font-display);
+  font-size: 10px;
+  color: var(--cream);
+  text-shadow: 2px 2px 0 var(--ink);
+  animation: blink 1s steps(1) infinite;
+}
+
+@keyframes blink {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+
+/* ================= IN-GAME HUD ================= */
+#hud {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  pointer-events: none;
+  padding: 20px 26px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.hud-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 20px;
+}
+
+.hud-left, .hud-right {
+  display: flex;
+  gap: 16px;
+  align-items: stretch;
+}
+
+.hud-tag {
+  background: var(--night);
+  padding: 8px 12px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 80px;
+  box-shadow: var(--pixel-border);
+}
+
+.tag-label {
+  font-family: var(--font-display);
+  font-size: 7px;
+  color: var(--muted);
+  text-transform: uppercase;
+}
+
+.tag-value {
+  font-family: var(--font-display);
+  font-size: 16px;
+  color: var(--bone);
+  line-height: 1.6;
+}
+
+.tag-value.small {
+  font-size: 9px;
+  color: var(--mustard);
+}
+
+.hud-tag.accent-gold .tag-value {
+  color: var(--mustard);
+}
+
+.hud-tag.accent-lime .tag-value {
+  color: #a6d93a;
+}
+
+.hud-menu-btn {
+  pointer-events: auto;
+  background: var(--mustard);
+  color: var(--ink);
+  font-size: 10px;
+  padding: 0 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: inset -4px -4px 0 var(--mustard-dark), var(--pixel-border);
+}
+
+.hud-menu-btn:hover {
+  background: var(--cream);
+}
+
+.hud-menu-btn:active {
+  transform: translate(2px, 2px);
+}
+
+.hud-menu-btn.icon-only {
+  background: var(--night);
+  color: var(--bone);
+  padding: 0 12px;
+  box-shadow: var(--pixel-border);
+}
+
+.hud-center {
+  flex: 1;
+  max-width: 400px;
+  background: var(--night);
+  padding: 10px 14px;
+  box-shadow: var(--pixel-border);
+}
+
+/* When you get hit the HP box flashes red and jitters in 4 hard steps */
+.hud-center.hurt-shake {
+  animation: hudJitter 0.24s steps(4);
+  background: #3a0f18;
+}
+
+.hp-header {
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--font-display);
+  font-size: 9px;
+  margin-bottom: 8px;
+  color: var(--cream);
+}
+
+.hp-bar-track {
+  width: 100%;
+  height: 18px;
+  background: var(--ink);
+  position: relative;
+  overflow: hidden;
+  border: 3px solid var(--bone);
+}
+
+/* No smooth transition, the bar just drops. A tiny 2-step tween keeps big hits readable. */
+.hp-bar-fill {
+  width: 100%;
+  height: 100%;
+  background: var(--leaf);
+  box-shadow: inset 0 4px 0 #a6d93a, inset 0 -4px 0 var(--leaf-dark);
+  transition: width 0.12s steps(2);
+}
+
+.hp-bar-fill.low {
+  background: var(--berry);
+  box-shadow: inset 0 4px 0 #ff7a6b, inset 0 -4px 0 #7a1a16;
+  animation: blink 0.5s steps(1) infinite;
+}
+
+/* Segment lines drawn on top of the fill so the bar looks like 10 blocks, Zelda-heart style */
+.hp-bar-track::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    90deg,
+    transparent 0 calc(10% - 3px),
+    var(--ink) calc(10% - 3px) 10%
+  );
+}
+
+.ability-row {
+  display: flex;
+  gap: 14px;
+  margin-top: 10px;
+}
+
+.ability-item {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-family: var(--font-display);
+  font-size: 7px;
+  color: var(--muted);
+}
+
+.mini-track {
+  width: 100%;
+  height: 8px;
+  background: var(--ink);
+  position: relative;
+}
+
+.mini-track::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(90deg, transparent 0 calc(20% - 2px), var(--night) calc(20% - 2px) 20%);
+}
+
+.mini-fill {
+  width: 100%;
+  height: 100%;
+}
+
+.mini-fill.dash {
+  background: var(--cream);
+}
+
+.mini-fill.slam {
+  background: var(--rust);
+}
+
+.wave-banner, .bounce-flash {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+  padding: 16px 32px;
+  box-shadow: var(--pixel-border);
+  /* Banners "pop" in with 3 hard frames instead of a smooth scale */
+  animation: popIn 0.18s steps(3);
+}
+
+@keyframes popIn {
+  0% { transform: translateX(-50%) scale(0.6); }
+  100% { transform: translateX(-50%) scale(1); }
+}
+
+.wave-banner {
+  top: 20%;
+  background: var(--night);
+}
+
+#wave-banner-title {
+  font-family: var(--font-display);
+  font-size: 30px;
+  color: var(--mustard);
+  text-shadow: 4px 4px 0 var(--rust);
+}
+
+#wave-banner-sub {
+  font-family: var(--font-display);
+  font-size: 10px;
+  color: var(--cream);
+  margin-top: 12px;
+}
+
+.bounce-flash {
+  top: 34%;
+  background: var(--mustard);
+  color: var(--ink);
+}
+
+.bounce-flash-text {
+  font-family: var(--font-display);
+  font-size: 30px;
+  line-height: 1.2;
+  text-shadow: 3px 3px 0 var(--cream);
+}
+
+.bounce-flash-sub {
+  font-family: var(--font-display);
+  font-size: 9px;
+  margin-top: 8px;
+}
+
+.controls-strip {
+  align-self: center;
+  background: var(--ink);
+  padding: 6px 14px;
+  display: flex;
+  gap: 16px;
+  font-size: 18px;
+  color: var(--muted);
+  box-shadow: var(--pixel-border);
+}
+
+.controls-strip b {
+  color: var(--mustard);
+  font-weight: 400;
+}
+
+/* ================= MODALS ================= */
+/* Dimmed with a checker dither instead of a smooth translucent fill,
+   because that's how old games faked transparency. */
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 25;
+  background-color: rgba(13, 10, 18, 0.55);
+  background-image:
+    linear-gradient(45deg, var(--ink) 25%, transparent 25%, transparent 75%, var(--ink) 75%),
+    linear-gradient(45deg, var(--ink) 25%, transparent 25%, transparent 75%, var(--ink) 75%);
+  background-size: 4px 4px;
+  background-position: 0 0, 2px 2px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.panel {
+  background: var(--night);
+  box-shadow: var(--pixel-border-light);
+  border: 4px solid var(--ink);
+  outline: 4px solid var(--plum-light);
+  outline-offset: -12px;
+  padding: 30px 34px;
+  width: 100%;
+  max-width: 840px;
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+}
+
+.panel-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 16px;
+  border-bottom: 4px dashed var(--plum-light);
+  padding-bottom: 14px;
+  margin-bottom: 18px;
+}
+
+.kicker {
+  font-family: var(--font-display);
+  font-size: 8px;
+  color: var(--mustard);
+}
+
+.panel-title {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 22px;
+  margin-top: 8px;
+  text-shadow: 3px 3px 0 var(--rust);
+}
+
+.tab-bar {
+  display: flex;
+  gap: 8px;
+}
+
+.tab-btn {
+  font-size: 9px;
+  padding: 10px 12px;
+  background: var(--plum);
+  color: var(--muted);
+}
+
+.tab-btn:hover {
+  color: var(--bone);
+}
+
+.tab-btn.active {
+  background: var(--mustard);
+  color: var(--ink);
+}
+
+.btn {
+  font-size: 11px;
+  padding: 14px 18px;
+  box-shadow: var(--pixel-border);
+}
+
+.btn:hover:not(:disabled) {
+  transform: translate(-2px, -2px);
+  filter: brightness(1.15);
+}
+
+.btn:active:not(:disabled) {
+  transform: translate(2px, 2px);
+}
+
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.btn-primary {
+  background: var(--mustard);
+  color: var(--ink);
+}
+
+.btn-secondary {
+  background: var(--leaf);
+  color: var(--ink);
+}
+
+.btn-danger {
+  background: var(--berry);
+  color: var(--bone);
+}
+
+.btn-outline {
+  background: var(--plum);
+  color: var(--bone);
+}
+
+.stats-strip {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  margin-bottom: 22px;
+}
+
+.mini-stat {
+  background: var(--plum);
+  padding: 10px 12px;
+  border-left: 6px solid var(--mustard);
+}
+
+.mini-stat .k {
+  font-family: var(--font-display);
+  font-size: 7px;
+  color: var(--muted);
+}
+
+.mini-stat .v {
+  font-family: var(--font-display);
+  font-size: 16px;
+  margin-top: 8px;
+}
+
+.menu-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 18px;
+}
+
+.save-status {
+  margin-top: 14px;
+  font-size: 20px;
+  color: var(--mustard);
+  min-height: 22px;
+}
+
+/* Saved Runs list */
+.saves-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: 46vh;
+  overflow-y: auto;
+  padding: 4px 8px 4px 4px;
+}
+
+.save-row {
+  background: var(--plum);
+  border-left: 8px solid var(--mustard);
+  padding: 12px 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+}
+
+.save-title {
+  font-family: var(--font-display);
+  font-size: 10px;
+  color: var(--mustard);
+  line-height: 1.5;
+}
+
+.save-details {
+  font-size: 18px;
+  color: var(--muted);
+  margin-top: 4px;
+  line-height: 1.05;
+}
+
+.save-actions {
+  display: flex;
+  gap: 12px;
+}
+
+.save-actions .btn {
+  padding: 10px 12px;
+  font-size: 9px;
+}
+
+.saves-empty {
+  background: var(--plum);
+  padding: 28px;
+  text-align: center;
+  font-size: 20px;
+  color: var(--muted);
+}
+
+.saves-footer, .armory-footer {
+  margin-top: 20px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.saves-footer-left {
+  display: flex;
+  gap: 16px;
+}
+
+/* Armory Grid */
+.armory-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 14px;
+  max-height: 50vh;
+  overflow-y: auto;
+  padding: 4px;
+}
+
+.sword-card {
+  background: var(--plum);
+  border: 4px solid var(--plum-light);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.sword-card.equipped {
+  border-color: var(--mustard);
+}
+
+.sword-card.locked {
+  opacity: 0.6;
+}
+
+.sword-name {
+  font-family: var(--font-display);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.sword-sub {
+  font-size: 18px;
+  color: var(--mustard);
+}
+
+.sword-stats {
+  font-size: 18px;
+  color: var(--muted);
+  line-height: 1.1;
+}
+
+.sword-unlock {
+  font-size: 18px;
+  color: var(--berry);
+}
+
+/* Perk Cards */
+.perk-cards {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 18px;
+  margin-top: 20px;
+}
+
+.perk-card {
+  background: var(--plum);
+  border: 4px solid var(--plum-light);
+  padding: 18px 14px;
+  text-align: left;
+  position: relative;
+  color: var(--bone);
+  font-family: var(--font-ui);
+}
+
+.perk-card:hover {
+  border-color: var(--mustard);
+  transform: translateY(-4px);
+}
+
+.perk-key {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 26px;
+  height: 26px;
+  background: var(--mustard);
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.perk-tag {
+  font-family: var(--font-display);
+  font-size: 7px;
+  color: var(--mustard);
+  margin-bottom: 10px;
+}
+
+.perk-name {
+  font-family: var(--font-display);
+  font-size: 11px;
+  line-height: 1.4;
+  margin-bottom: 10px;
+  padding-right: 28px;
+}
+
+.perk-desc {
+  font-size: 19px;
+  line-height: 1.1;
+  color: var(--muted);
+}
+
+.hint-line {
+  margin-top: 16px;
+  font-size: 19px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.hint-line b {
+  color: var(--mustard);
+  font-weight: 400;
+}
+
+/* Floating Damage Numbers */
+/* Hard black shadow instead of a blur, and the float-up animation runs in 6 steps */
+.dmg-popup {
+  position: fixed;
+  z-index: 15;
+  pointer-events: none;
+  font-family: var(--font-display);
+  font-size: 14px;
+  text-shadow: 2px 2px 0 var(--ink), -2px -2px 0 var(--ink), 2px -2px 0 var(--ink), -2px 2px 0 var(--ink);
+  transform: translate(-50%, -50%);
+  animation: floatDmg 0.65s steps(6) forwards;
+}
+
+@keyframes floatDmg {
+  0% { opacity: 1; transform: translate(-50%, 0); }
+  70% { opacity: 1; transform: translate(-50%, -32px); }
+  100% { opacity: 0; transform: translate(-50%, -44px); }
+}
+
+@keyframes hudJitter {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-6px); }
+  50% { transform: translateX(6px); }
+  75% { transform: translateX(-4px); }
+}
+
+/* ================= MOBILE TOUCH CONTROLS ================= */
+.mobile-controls {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 22;
+  pointer-events: none;
+}
+
+body.touch-mode .mobile-controls {
+  display: block;
+}
+
+/* Keyboard hints are pointless on a phone */
+body.touch-mode .controls-strip {
+  display: none;
+}
+
+.touch-joystick {
+  position: fixed;
+  left: max(18px, env(safe-area-inset-left));
+  bottom: max(18px, env(safe-area-inset-bottom));
+  width: 128px;
+  height: 128px;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+/* Square D-pad-ish base instead of a smooth circle, closer to an old controller */
+.touch-joystick-ring {
+  position: absolute;
+  inset: 0;
+  background: rgba(26, 18, 38, 0.7);
+  border: 4px solid var(--bone);
+  clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%);
+}
+
+.touch-joystick-knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 52px;
+  height: 52px;
+  margin-left: -26px;
+  margin-top: -26px;
+  background: var(--mustard);
+  box-shadow: inset -4px -4px 0 var(--mustard-dark), 0 0 0 4px var(--ink);
+}
+
+.touch-actions {
+  position: fixed;
+  right: max(18px, env(safe-area-inset-right));
+  bottom: max(18px, env(safe-area-inset-bottom));
+  width: 186px;
+  height: 176px;
+  pointer-events: none;
+}
+
+.touch-btn {
+  position: absolute;
+  pointer-events: auto;
+  touch-action: none;
+  font-family: var(--font-display);
+  color: var(--bone);
+  background: var(--plum);
+  box-shadow: inset -4px -4px 0 rgba(0, 0, 0, 0.35), 0 0 0 4px var(--ink);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.touch-btn:active {
+  transform: translate(2px, 2px);
+}
+
+.touch-btn.slash {
+  right: 0;
+  bottom: 0;
+  width: 80px;
+  height: 80px;
+  font-size: 12px;
+  background: var(--mustard);
+  color: var(--ink);
+}
+
+.touch-btn.jump {
+  right: 98px;
+  bottom: 6px;
+  width: 62px;
+  height: 62px;
+  font-size: 9px;
+  background: var(--leaf);
+  color: var(--ink);
+}
+
+.touch-btn.dash {
+  right: 88px;
+  bottom: 86px;
+  width: 58px;
+  height: 58px;
+  font-size: 9px;
+  background: var(--plum-light);
+}
+
+.touch-btn.slam {
+  right: 6px;
+  bottom: 98px;
+  width: 62px;
+  height: 62px;
+  font-size: 9px;
+  background: var(--berry);
+}
+
+/* ================= SMALL SCREENS =================
+   Phones in landscape get a squished layout: smaller boxes, the
+   description hidden, and the weapon rack turned into a scroll list. */
+@media (max-width: 900px), (max-height: 540px) {
+  .hud-top {
+    padding: 4px 6px;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .hud-left, .hud-right {
+    gap: 12px;
+  }
+
+  .hud-tag {
+    padding: 4px 8px;
+    min-width: 0;
+  }
+
+  .tag-value {
+    font-size: 11px;
+  }
+
+  .hud-center {
+    min-width: 170px;
+    max-width: 260px;
+    order: 3;
+    flex: 1 1 100%;
+    margin: 0 auto;
+  }
+
+  .perk-cards {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .lobby-screen {
+    padding: 12px 14px;
+  }
+
+  .lobby-left {
+    left: 14px;
+    top: 70px;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 14px;
+  }
+
+  .lobby-info-box {
+    width: 220px;
+    padding: 10px 12px;
+  }
+
+  .info-logo {
+    font-size: 16px;
+    margin-bottom: 8px;
+  }
+
+  .info-desc {
+    display: none;
+  }
+
+  .equipped-preview {
+    padding: 6px 8px;
+  }
+
+  .eq-name {
+    font-size: 9px;
+  }
+
+  .eq-stats {
+    font-size: 15px;
+  }
+
+  .lobby-nav-tiles {
+    flex-direction: row;
+    gap: 14px;
+  }
+
+  .tile-btn {
+    width: 96px;
+    height: 44px;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 0 6px;
+  }
+
+  .tile-icon {
+    flex: none;
+    font-size: 26px;
+  }
+
+  .tile-label {
+    background: transparent;
+    color: inherit;
+    padding: 0;
+  }
+
+  .lobby-right {
+    right: 14px;
+    top: 70px;
+    width: 160px;
+    padding: 8px;
+  }
+
+  .blade-rack-list {
+    max-height: 150px;
+    overflow-y: auto;
+  }
+
+  .lobby-badge-pass,
+  .character-stage-label {
+    display: none;
+  }
+
+  .lobby-bottom {
+    justify-content: flex-end;
+    padding-right: 30px;
+  }
+
+  .play-cluster {
+    gap: 14px;
+  }
+
+  .mode-selector {
+    width: 150px;
+    gap: 10px;
+  }
+
+  .mode-top {
+    padding: 4px 8px;
+    font-size: 8px;
+  }
+
+  .mode-bottom {
+    padding: 6px 8px;
+  }
+
+  .picked-val {
+    font-size: 8px;
+  }
+
+  .big-play-btn {
+    width: 150px;
+    min-height: 56px;
+    font-size: 22px;
+  }
+
+  .press-start {
+    font-size: 7px;
+  }
+
+  .stats-strip {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .panel {
+    padding: 20px;
+  }
+
+  .panel-header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
