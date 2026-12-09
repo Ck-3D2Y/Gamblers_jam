@@ -34,33 +34,25 @@ export class Arena {
   }
 
   /**
-   * Generates a crisp 16-bit sandstone brick texture on a tiny canvas so the
-   * arena floor looks like SNES/GBA temple stonework.
+   * Generates a crisp 16-bit green poker-table felt texture on a tiny canvas.
    */
   makeBrickTexture() {
     const c = document.createElement('canvas');
     c.width = 64;
     c.height = 64;
     const ctx = c.getContext('2d');
-    const shades = ['#cfa86e', '#c2975b', '#dbb880', '#b7894c'];
-
-    // Mortar background
-    ctx.fillStyle = '#75532d';
+    ctx.fillStyle = '#1f6f46';
     ctx.fillRect(0, 0, 64, 64);
 
-    // 4 rows of staggered bricks
-    for (let row = 0; row < 4; row++) {
-      const y = row * 16;
-      const offset = (row % 2) * 16;
-      for (let col = -1; col < 3; col++) {
-        const x = col * 32 + offset;
-        ctx.fillStyle = shades[(row * 3 + col + 4) % shades.length];
-        ctx.fillRect(x + 1, y + 1, 30, 14);
-        // Top highlight edge
-        ctx.fillStyle = '#ebd09e';
-        ctx.fillRect(x + 1, y + 1, 30, 2);
+    // Subtle 16-bit felt weave & gold diamond accents
+    ctx.fillStyle = '#185938';
+    for (let y = 0; y < 64; y += 8) {
+      for (let x = (y % 16 === 0 ? 0 : 4); x < 64; x += 8) {
+        ctx.fillRect(x, y, 4, 4);
       }
     }
+    ctx.fillStyle = '#298756';
+    ctx.fillRect(30, 30, 4, 4);
 
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
@@ -74,26 +66,25 @@ export class Arena {
   }
 
   /**
-   * Generates a tiled 16-bit azure water texture with white pixel wave crests.
+   * Generates a tiled 16-bit purple casino carpet texture with diamond motifs
+   * matching the MFG Gambler's Jam banner!
    */
   makeWaterTexture() {
     const c = document.createElement('canvas');
     c.width = 64;
     c.height = 64;
     const ctx = c.getContext('2d');
-    ctx.fillStyle = '#1493e8';
+    ctx.fillStyle = '#2b1035';
     ctx.fillRect(0, 0, 64, 64);
 
-    // Little 16-bit wave ripples
-    ctx.fillStyle = '#52c0ff';
-    ctx.fillRect(8, 12, 10, 2);
-    ctx.fillRect(38, 28, 12, 2);
-    ctx.fillRect(16, 48, 10, 2);
-
-    ctx.fillStyle = '#d9f4ff';
-    ctx.fillRect(11, 10, 4, 2);
-    ctx.fillRect(42, 26, 4, 2);
-    ctx.fillRect(19, 46, 4, 2);
+    // Purple diamond pattern
+    ctx.fillStyle = '#401850';
+    ctx.fillRect(14, 14, 12, 12);
+    ctx.fillRect(46, 46, 12, 12);
+    ctx.fillStyle = '#ff5e8a';
+    ctx.fillRect(18, 18, 4, 4);
+    ctx.fillStyle = '#ffbd01';
+    ctx.fillRect(50, 50, 4, 4);
 
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
@@ -108,8 +99,6 @@ export class Arena {
 
   build() {
     // Lobby Shadow Disc under character feet
-    // This one is added straight to the scene (not the arena group) because
-    // it's the only thing we show in the lobby, where the arena is hidden.
     const shadowGeo = new THREE.CircleGeometry(0.95, 10);
     shadowGeo.rotateX(-Math.PI / 2);
     const shadowMat = new THREE.MeshBasicMaterial({
@@ -118,37 +107,36 @@ export class Arena {
       opacity: 0.42,
     });
     this.lobbyShadow = new THREE.Mesh(shadowGeo, shadowMat);
-    // Tiny lift off y=0 so it doesn't z-fight with anything on the ground.
     this.lobbyShadow.position.y = 0.01;
     this.scene.add(this.lobbyShadow);
 
-    // Surrounding 16-Bit Azure Water Plane
+    // Surrounding 16-Bit Purple Casino Carpet Floor
     const waterTex = this.makeWaterTexture();
-    const water = new THREE.Mesh(
+    const carpet = new THREE.Mesh(
       new THREE.PlaneGeometry(240, 240).rotateX(-Math.PI / 2),
       new THREE.MeshBasicMaterial({ map: waterTex })
     );
-    water.position.y = -1.35;
-    this.group.add(water);
-    this.waterTex = waterTex;
+    carpet.position.y = -1.35;
+    this.group.add(carpet);
+    this.waterTex = null;
 
-    // White Pixel Foam Ring where the temple base meets the water
+    // Gold/Pink Neon Trim Ring around the poker table base
     const foamRing = new THREE.Mesh(
-      new THREE.RingGeometry(ARENA_RADIUS + 2.4, ARENA_RADIUS + 3.25, 16).rotateX(-Math.PI / 2),
-      new THREE.MeshBasicMaterial({ color: 0xd9f4ff })
+      new THREE.RingGeometry(ARENA_RADIUS + 2.4, ARENA_RADIUS + 3.1, 16).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: 0xff5e8a })
     );
     foamRing.position.y = -1.31;
     this.group.add(foamRing);
 
-    // Stepped Sandstone Temple Base
+    // Stepped Mahogany Poker Table Base
     const baseGeo = new THREE.CylinderGeometry(ARENA_RADIUS + 1.8, ARENA_RADIUS + 2.6, 2.2, 16);
-    const baseMat = retroMat({ color: 0xb0844c });
+    const baseMat = retroMat({ color: 0x5c2914 });
     const base = new THREE.Mesh(baseGeo, baseMat);
     base.position.y = -1.15;
     base.receiveShadow = true;
     this.group.add(base);
 
-    // Main Arena Floor (16-bit sandstone brick texture)
+    // Main Arena Floor (16-bit green poker felt)
     const floorTex = this.makeBrickTexture();
     const floorGeo = new THREE.CylinderGeometry(ARENA_RADIUS, ARENA_RADIUS, 0.3, 16);
     const floorMat = retroMat({
@@ -156,53 +144,48 @@ export class Arena {
       map: floorTex,
     });
     const floor = new THREE.Mesh(floorGeo, floorMat);
-    // Sink the floor so its top surface sits right at y=0, which is where
-    // all the gameplay code assumes the ground is.
     floor.position.y = -0.15;
     floor.receiveShadow = true;
     this.group.add(floor);
 
-    // Center Sandstone Emblem Rings
+    // Center Casino Table Betting Line Rings
     const innerRing = new THREE.Mesh(
       new THREE.RingGeometry(3.2, 3.65, 12).rotateX(-Math.PI / 2),
-      retroMat({ color: 0xebd09e, emissive: 0x8f6632, emissiveIntensity: 0.25 })
+      retroMat({ color: 0xffbd01, emissive: 0x78350f, emissiveIntensity: 0.3 })
     );
     innerRing.position.y = 0.02;
     this.group.add(innerRing);
 
     const midRing = new THREE.Mesh(
       new THREE.RingGeometry(14.5, 14.8, 16).rotateX(-Math.PI / 2),
-      new THREE.MeshBasicMaterial({ color: 0x8a6438 })
+      new THREE.MeshBasicMaterial({ color: 0xf4ead2 })
     );
     midRing.position.y = 0.015;
     this.group.add(midRing);
 
-    // Outer Sandstone Border Blocks & Mossy Vines (like the bridge parapet in the reference)
-    const rimGeo = new THREE.TorusGeometry(ARENA_RADIUS, 0.36, 5, 16);
+    // Outer Mahogany Rail & Gold Studs
+    const rimGeo = new THREE.TorusGeometry(ARENA_RADIUS, 0.38, 5, 16);
     rimGeo.rotateX(Math.PI / 2);
-    const rimMat = retroMat({ color: 0xdcc08e });
+    const rimMat = retroMat({ color: 0x7a381c });
     const rim = new THREE.Mesh(rimGeo, rimMat);
     rim.position.y = 0.16;
     this.group.add(rim);
 
-    const mossMat = retroMat({ color: 0x3b8c18 });
-    const stoneBlockMat = retroMat({ color: 0xc9a870 });
+    const goldStudMat = retroMat({ color: 0xffbd01 });
+    const railBlockMat = retroMat({ color: 0x5c2914 });
     for (let i = 0; i < 16; i++) {
       const a = (i / 16) * Math.PI * 2 + Math.PI / 16;
       const rx = Math.cos(a) * (ARENA_RADIUS + 0.3);
       const rz = Math.sin(a) * (ARENA_RADIUS + 0.3);
-      const pillar = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.3 + (i % 3) * 0.45, 1.3), stoneBlockMat);
-      pillar.position.set(rx, 0.45, rz);
-      pillar.rotation.y = a;
-      pillar.castShadow = true;
-      this.group.add(pillar);
+      const post = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.9 + (i % 2) * 0.3, 1.3), railBlockMat);
+      post.position.set(rx, 0.35, rz);
+      post.rotation.y = a;
+      post.castShadow = true;
+      this.group.add(post);
 
-      if (i % 3 === 0) {
-        const vine = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.45, 0.5), mossMat);
-        vine.position.set(Math.cos(a) * (ARENA_RADIUS + 0.8), 0.15, Math.sin(a) * (ARENA_RADIUS + 0.8));
-        vine.rotation.y = a;
-        this.group.add(vine);
-      }
+      const stud = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.25, 0.45), goldStudMat);
+      stud.position.set(rx, 0.9 + (i % 2) * 0.3, rz);
+      this.group.add(stud);
     }
 
     // 12 Sculpted Piston Spring Bumpers
@@ -325,78 +308,85 @@ export class Arena {
       });
     }
 
-    // Surrounding Sunken Temple Ruins, Lily Pads, Pink Lotuses & Mangrove Trees
-    const lilyMat = retroMat({ color: 0x4aa81c });
-    const lilyDarkMat = retroMat({ color: 0x348212 });
-    const lotusMat = retroMat({ color: 0xff7ab6, emissive: 0x9e3262, emissiveIntensity: 0.25 });
-    const trunkMat = retroMat({ color: 0x8f5329 });
-    const canopyMat = retroMat({ color: 0x2f7810 });
-    const canopyTopMat = retroMat({ color: 0x6fd128 });
-    const ruinMat = retroMat({ color: 0xc2a26e });
+    // Surrounding Gambler's Jam Props: Giant Poker Chips, Playing Cards, Palm Trees & Slot Pillars
+    const chipRedMat = retroMat({ color: 0xd9384a });
+    const chipTealMat = retroMat({ color: 0x2a9d8f });
+    const chipGoldMat = retroMat({ color: 0xffbd01 });
+    const whiteCardMat = retroMat({ color: 0xf4ead2 });
+    const palmTrunkMat = retroMat({ color: 0x8f5329 });
+    const palmLeafMat = retroMat({ color: 0x3f7870 });
+    const slotBoxMat = retroMat({ color: 0x3c174a });
 
-    // 28 Floating Lily Pads (some with pink lotus flowers)
-    const padCircleGeo = new THREE.CylinderGeometry(1.15, 1.15, 0.08, 7);
-    for (let i = 0; i < 28; i++) {
-      const a = (i / 28) * Math.PI * 2 + (i % 3) * 0.11;
-      const dist = ARENA_RADIUS + 4.5 + (i % 5) * 4.2;
-      const lx = Math.cos(a) * dist;
-      const lz = Math.sin(a) * dist;
-      const lily = new THREE.Mesh(padCircleGeo, i % 2 === 0 ? lilyMat : lilyDarkMat);
-      lily.position.set(lx, -1.28, lz);
-      lily.scale.setScalar(0.8 + (i % 3) * 0.35);
-      this.group.add(lily);
+    // 20 Giant Poker Chips & Playing Cards scattered on the casino floor
+    const chipGeo = new THREE.CylinderGeometry(1.2, 1.2, 0.35, 8);
+    for (let i = 0; i < 20; i++) {
+      const a = (i / 20) * Math.PI * 2 + (i % 3) * 0.12;
+      const dist = ARENA_RADIUS + 4.8 + (i % 4) * 4.0;
+      const cx = Math.cos(a) * dist;
+      const cz = Math.sin(a) * dist;
 
-      if (i % 3 === 0) {
-        const lotus = new THREE.Mesh(new THREE.OctahedronGeometry(0.45, 0), lotusMat);
-        lotus.position.set(lx, -1.0, lz);
-        this.group.add(lotus);
+      const stackHeight = 1 + (i % 3);
+      const mat = i % 3 === 0 ? chipRedMat : i % 3 === 1 ? chipGoldMat : chipTealMat;
+      for (let h = 0; h < stackHeight; h++) {
+        const chip = new THREE.Mesh(chipGeo, mat);
+        chip.position.set(cx, -1.18 + h * 0.38, cz);
+        this.group.add(chip);
+      }
+
+      if (i % 2 === 0) {
+        const card = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.08, 2.4), whiteCardMat);
+        card.position.set(cx + 2.2, -1.3, cz - 1.4);
+        card.rotation.y = a;
+        this.group.add(card);
       }
     }
 
-    // 8 Mangrove Trees standing in the water
+    // 8 Tropical Casino Palm Trees (matching the bottom corners of the banner!)
     for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2 + 0.2;
-      const dist = ARENA_RADIUS + 9 + (i % 2) * 7;
-      const tree = new THREE.Group();
-      tree.position.set(Math.cos(a) * dist, -1.35, Math.sin(a) * dist);
+      const a = (i / 8) * Math.PI * 2 + 0.25;
+      const dist = ARENA_RADIUS + 10 + (i % 2) * 6;
+      const palm = new THREE.Group();
+      palm.position.set(Math.cos(a) * dist, -1.35, Math.sin(a) * dist);
 
-      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 1.1, 2.2, 6), trunkMat);
-      trunk.position.y = 1.1;
-      tree.add(trunk);
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.75, 4.2, 6), palmTrunkMat);
+      trunk.position.y = 2.1;
+      trunk.rotation.z = 0.12;
+      palm.add(trunk);
 
-      const leaves = new THREE.Mesh(new THREE.DodecahedronGeometry(2.3, 0), canopyMat);
-      leaves.position.y = 3.1;
-      tree.add(leaves);
+      for (let f = 0; f < 5; f++) {
+        const fa = (f / 5) * Math.PI * 2;
+        const frond = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.22, 0.8), palmLeafMat);
+        frond.position.set(Math.cos(fa) * 1.2 - 0.2, 4.2, Math.sin(fa) * 1.2);
+        frond.rotation.y = -fa;
+        frond.rotation.z = -0.25;
+        palm.add(frond);
+      }
 
-      const leavesTop = new THREE.Mesh(new THREE.DodecahedronGeometry(1.4, 0), canopyTopMat);
-      leavesTop.position.y = 4.3;
-      tree.add(leavesTop);
-
-      this.group.add(tree);
+      this.group.add(palm);
     }
 
-    // 6 Sunken Stone Ruin Heads peeking out of the water
+    // 6 Giant Neon Slot-Machine Towers around the outer room
     for (let i = 0; i < 6; i++) {
       const a = (i / 6) * Math.PI * 2 + 0.52;
-      const dist = ARENA_RADIUS + 12 + (i % 2) * 5;
-      const ruin = new THREE.Group();
-      const baseY = -0.35 + (i % 2) * 0.4;
-      ruin.position.set(Math.cos(a) * dist, baseY, Math.sin(a) * dist);
-      ruin.rotation.y = a + Math.PI;
+      const dist = ARENA_RADIUS + 15 + (i % 2) * 4;
+      const slot = new THREE.Group();
+      const baseY = 0.5 + (i % 2) * 0.6;
+      slot.position.set(Math.cos(a) * dist, baseY, Math.sin(a) * dist);
+      slot.rotation.y = a + Math.PI;
 
-      const headBlock = new THREE.Mesh(new THREE.BoxGeometry(3.2, 3.6, 2.8), ruinMat);
-      ruin.add(headBlock);
+      const cab = new THREE.Mesh(new THREE.BoxGeometry(3.4, 5.2, 2.4), slotBoxMat);
+      slot.add(cab);
 
-      const brow = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.55, 0.5), stoneBlockMat);
-      brow.position.set(0, 0.65, 1.35);
-      ruin.add(brow);
+      const screen = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.5, 0.2), whiteCardMat);
+      screen.position.set(0, 0.6, 1.22);
+      slot.add(screen);
 
-      const nose = new THREE.Mesh(new THREE.BoxGeometry(0.65, 1.3, 0.6), stoneBlockMat);
-      nose.position.set(0, 0, 1.45);
-      ruin.add(nose);
+      const marquee = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.8, 0.25), chipGoldMat);
+      marquee.position.set(0, 2.0, 1.22);
+      slot.add(marquee);
 
-      this.group.add(ruin);
-      this.ambientMeshes.push({ mesh: ruin, baseY, phase: i * 0.8 });
+      this.group.add(slot);
+      this.ambientMeshes.push({ mesh: slot, baseY, phase: i * 0.8 });
     }
   }
 

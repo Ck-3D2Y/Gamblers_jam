@@ -74,6 +74,10 @@
           <span class="tag-label">Weapon</span>
           <span id="hud-sword-name" class="tag-value small">Iron Broadsword</span>
         </div>
+        <div id="hud-crank-box" class="hud-tag crank-tag">
+          <span class="tag-label">Crank</span>
+          <span id="crank-num" class="tag-value">1/11</span>
+        </div>
       </div>
 
       <div id="hud-hp-box" class="hud-center">
@@ -182,7 +186,7 @@
       <div class="lobby-info-box">
         <h1 class="info-logo">BOUNCE<br /><span>BACK!</span></h1>
         <p class="info-desc">
-          Get knocked out and you don't lose. You <b>bounce back</b>: a shockwave knocks enemies away, a <b>Past-Life Echo</b> joins your side, and you pick a power-up.
+          Crank your overdrive meter from 1 to <b>11</b> as you fight! Get knocked out and you <b>bounce back</b> with a shockwave, a <b>Bunny Sidekick</b>, and a spin on the <b>Gambler's Slots</b>.
         </p>
         <div class="equipped-preview">
           <div class="eq-label">Equipped</div>
@@ -221,8 +225,8 @@
     <div class="lobby-bottom">
       <div class="lobby-badge-pass">
         <div class="pass-inner">
-          <span>INFINITE</span>
-          <strong>REVIVES</strong>
+          <span>CRANKED TO</span>
+          <strong>11!</strong>
         </div>
       </div>
 
@@ -295,14 +299,26 @@
     </div>
   </div>
 
-  <!-- Bounce Back Perk Selection -->
-  <!-- A "pick 1 of 3" screen, roguelike style, so every death changes your build a little. -->
+  <!-- Bounce Back Perk Selection + Gambler's Slot Machine -->
+  <!-- Pick 1 of 3 safe perks, OR pull the lever [4] to gamble on the slots! -->
   <div id="perk-screen" class="overlay hidden">
     <div class="panel perk-panel">
       <div class="kicker gold">*** BOUNCE BACK ***</div>
-      <h2 class="panel-title">CHOOSE A POWER-UP</h2>
+      <h2 class="panel-title">PICK A PERK OR GAMBLE</h2>
       <div id="perk-cards" class="perk-cards"></div>
-      <div class="hint-line">Click a card or press <b>1</b>, <b>2</b>, or <b>3</b></div>
+      <div class="slot-machine-box">
+        <div class="slot-machine-left">
+          <div class="slot-title">GAMBLER'S SLOTS</div>
+          <div id="slot-result" class="slot-sub">High-risk, high-reward spin!</div>
+        </div>
+        <div class="slot-reels" aria-live="polite">
+          <div id="reel-0" class="slot-reel">7</div>
+          <div id="reel-1" class="slot-reel">7</div>
+          <div id="reel-2" class="slot-reel">7</div>
+        </div>
+        <button id="spin-slots-btn" class="btn btn-danger slot-lever-btn" type="button">SPIN [4]</button>
+      </div>
+      <div class="hint-line">Click a card (<b>1-3</b>) or pull the slots (<b>4</b>)</div>
     </div>
   </div>
 

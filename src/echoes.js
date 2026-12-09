@@ -29,86 +29,72 @@ export class EchoAlly {
   buildMesh() {
     this.group = new THREE.Group();
 
+    // Reddish-Brown Card Raccoon sidekick from the MFG Gambler's Jam banner!
     const furMat = retroMat({
-      color: 0xede8f8,
-      emissive: 0x6b608e,
-      emissiveIntensity: 0.18,
+      color: 0x9b4536,
+      emissive: 0x3b150e,
+      emissiveIntensity: 0.15,
     });
-    const pinkMat = retroMat({ color: 0xf4b6c2 });
-    const mouthMat = retroMat({ color: 0xe8929e });
-    const outlineMat = new THREE.MeshBasicMaterial({ color: 0x5e5682 });
-    const eyeShineMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    const maskMat = new THREE.MeshBasicMaterial({ color: 0x16141a });
+    const snoutMat = retroMat({ color: 0xc26e5c });
+    const cardMat = retroMat({ color: 0xd9384a });
+    const eyeMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
     const goldMat = new THREE.MeshBasicMaterial({
       color: 0xfef08a,
       transparent: true,
       opacity: 0.9,
     });
 
-    // Chubby Pear-Shaped Bunny Body (low-poly 8x6 sphere, wider at the bottom)
-    const body = new THREE.Mesh(new THREE.SphereGeometry(0.46, 8, 6), furMat);
-    body.scale.set(1.06, 1.24, 0.96);
-    body.position.y = 0.62;
-    this.group.add(body);
+    // Raccoon Torso & Head
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.56, 0.38), furMat);
+    torso.position.y = 0.54;
+    this.group.add(torso);
 
-    // Little Bunny Tail puff on the back
-    const tail = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.2, 0.2), furMat);
-    tail.position.set(0, 0.36, -0.44);
-    this.group.add(tail);
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.46, 0.46), furMat);
+    head.position.y = 1.06;
+    this.group.add(head);
 
-    // Tall Upright Bunny Ears + Pink Inner Ears
+    // Pointy Raccoon Ears
     for (const side of [-1, 1]) {
-      const ear = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.52, 0.14), furMat);
-      ear.position.set(side * 0.16, 1.36, 0.02);
-      ear.rotation.z = side * -0.08;
+      const ear = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.24, 4), furMat);
+      ear.position.set(side * 0.22, 1.38, 0);
       this.group.add(ear);
-
-      const innerEar = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.36, 0.04), pinkMat);
-      innerEar.position.set(side * 0.16, 1.34, 0.09);
-      innerEar.rotation.z = side * -0.08;
-      this.group.add(innerEar);
     }
 
-    // Little Dark Eyes + White Shine
+    // Bandit Mask + Bright Eyes + Little Snout
+    const mask = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.16, 0.06), maskMat);
+    mask.position.set(0, 1.08, 0.22);
+    this.group.add(mask);
+
     for (const side of [-1, 1]) {
-      const eye = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.09, 0.04), outlineMat);
-      eye.position.set(side * 0.13, 0.92, 0.42);
+      const eye = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 0.07), eyeMat);
+      eye.position.set(side * 0.13, 1.08, 0.24);
       this.group.add(eye);
-
-      const shine = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 0.05), eyeShineMat);
-      shine.position.set(side * 0.13 - 0.015, 0.94, 0.425);
-      this.group.add(shine);
     }
 
-    // Big Rosy Cheeks + Little Whiskers
-    for (const side of [-1, 1]) {
-      const cheek = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.05, 6), pinkMat);
-      cheek.rotation.x = Math.PI / 2;
-      cheek.position.set(side * 0.25, 0.78, 0.41);
-      this.group.add(cheek);
+    const snout = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.14, 0.12), snoutMat);
+    snout.position.set(0, 0.96, 0.25);
+    this.group.add(snout);
 
-      for (const wy of [-0.03, 0.03]) {
-        const whisker = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.025, 0.03), outlineMat);
-        whisker.position.set(side * 0.38, 0.78 + wy, 0.36);
-        whisker.rotation.z = side * wy * 4;
-        this.group.add(whisker);
-      }
+    // Striped Raccoon Tail
+    for (let i = 0; i < 3; i++) {
+      const seg = new THREE.Mesh(
+        new THREE.BoxGeometry(0.2, 0.2, 0.22),
+        i % 2 === 0 ? furMat : maskMat
+      );
+      seg.position.set(0, 0.34 + i * 0.14, -0.3 - i * 0.14);
+      this.group.add(seg);
     }
 
-    // Surprised Little Triangle Mouth
-    const mouth = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.14, 3), mouthMat);
-    mouth.rotation.x = -Math.PI / 2;
-    mouth.position.set(0, 0.75, 0.43);
-    this.group.add(mouth);
+    // Left Paw holding a Red Card
+    const leftCard = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.22, 0.04), cardMat);
+    leftCard.position.set(-0.34, 0.68, 0.22);
+    this.group.add(leftCard);
 
-    // Stubby Left Paw
-    const leftPaw = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.18), furMat);
-    leftPaw.position.set(-0.38, 0.62, 0.28);
-    this.group.add(leftPaw);
-
-    // Right Paw + Little Sidekick Blade
+    // Right Paw + Sidekick Blade
     this.armPivot = new THREE.Group();
     this.armPivot.rotation.order = 'YXZ';
-    this.armPivot.position.set(0.38, 0.62, 0.22);
+    this.armPivot.position.set(0.36, 0.68, 0.12);
     const rightPaw = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.18), furMat);
     this.armPivot.add(rightPaw);
     const blade = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.05, 0.95), goldMat);
@@ -116,11 +102,11 @@ export class EchoAlly {
     this.armPivot.add(blade);
     this.group.add(this.armPivot);
 
-    // Floating Halo Ring (8-sided octagon above the bunny ears)
-    const haloGeo = new THREE.TorusGeometry(0.38, 0.04, 6, 8);
+    // Floating Halo Ring (8-sided octagon above the raccoon ears)
+    const haloGeo = new THREE.TorusGeometry(0.36, 0.04, 6, 8);
     haloGeo.rotateX(Math.PI / 2);
     this.halo = new THREE.Mesh(haloGeo, goldMat);
-    this.halo.position.y = 1.78;
+    this.halo.position.y = 1.65;
     this.group.add(this.halo);
 
     this.group.position.copy(this.pos);

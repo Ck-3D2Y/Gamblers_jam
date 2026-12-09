@@ -302,14 +302,13 @@ class Game {
     this.arena.setLobbyMode(isLobby);
 
     if (isLobby) {
-      // Transparent background in the lobby so the CSS pixel sunset shows through.
+      // Transparent background in the lobby so the CSS casino backdrop shows through.
       this.scene.background = null;
       this.scene.fog = null;
     } else {
-      // Bright 16-bit azure water/sky backdrop with distant haze so the
-      // sandstone temple, lily pads, and sunken ruins pop in full daylight.
-      this.scene.background = new THREE.Color(0x1493e8);
-      this.scene.fog = new THREE.Fog(0x1493e8, 38, 78);
+      // Deep MFG Gambler's Jam purple casino backdrop with soft haze.
+      this.scene.background = new THREE.Color(0x2a1036);
+      this.scene.fog = new THREE.Fog(0x2a1036, 38, 78);
     }
   }
 
@@ -391,12 +390,12 @@ class Game {
     this.renderer.shadowMap.type = THREE.BasicShadowMap;
     this.container.appendChild(this.renderer.domElement);
 
-    // Sunny 16-bit daylight lighting so the sandstone temple, azure water,
-    // and retro characters look bright and crisp.
-    const hemi = new THREE.HemisphereLight(0xffffff, 0x4b8fd4, 1.5);
+    // Bright casino-neon lighting so the green felt table, purple carpet,
+    // and retro characters stay vivid and crisp.
+    const hemi = new THREE.HemisphereLight(0xfff0ff, 0x4b1d5e, 1.5);
     this.scene.add(hemi);
 
-    const dirLight = new THREE.DirectionalLight(0xfff9e6, 1.55);
+    const dirLight = new THREE.DirectionalLight(0xfff4e0, 1.5);
     dirLight.position.set(16, 28, 18);
     dirLight.castShadow = true;
     // Small shadow map on purpose so shadows look chunky too.
@@ -545,10 +544,11 @@ class Game {
         } else if (e.code === 'KeyJ' || e.code === 'KeyF') {
           this.performAttack();
         }
-      } else if (this.state === 'PERK_SELECT') {
+      } else if (this.state === 'PERK_SELECT' && !this.isSpinningSlots) {
         if (e.code === 'Digit1' && this.activePerks[0]) this.selectPerk(0);
         if (e.code === 'Digit2' && this.activePerks[1]) this.selectPerk(1);
         if (e.code === 'Digit3' && this.activePerks[2]) this.selectPerk(2);
+        if (e.code === 'Digit4') this.spinSlots();
       }
     });
 
@@ -685,6 +685,7 @@ class Game {
     document.getElementById('tab-system-btn').addEventListener('click', () => this.switchPauseTab('system'));
     document.getElementById('tab-saves-btn').addEventListener('click', () => this.switchPauseTab('saves'));
     document.getElementById('tab-armory-btn').addEventListener('click', () => this.switchPauseTab('armory'));
+    document.getElementById('spin-slots-btn').addEventListener('click', () => this.spinSlots());
 
     this.setupTouchControls();
   }
@@ -1092,10 +1093,18 @@ class Game {
     setTimeout(() => el.remove(), 650);
   }
 
+  crankUp(amount = 1) {
+    if (this.player.addCrank(amount)) {
+      this.showBanner('CRANKED TO 11!', 'MAX OVERDRIVE!');
+      sfx.bounceBack();
+    }
+  }
+
   performAttack() {
     this.player.attack(this.enemies, (enemy, dmg) => {
-      this.cameraShake = Math.max(this.cameraShake, 0.22);
-      this.spawnDamagePopup(enemy.pos, `${dmg}`, '#ffcb1f');
+      this.crankUp(1);
+      this.cameraShake = Math.max(this.cameraShake, this.player.isCrankedTo11() ? 0.34 : 0.22);
+      this.spawnDamagePopup(enemy.pos, `${dmg}`, this.player.isCrankedTo11() ? '#ff4d3d' : '#ffcb1f');
       if (enemy.dead) {
         this.score += enemy.scoreValue;
         this.checkSwordUnlocks();
@@ -1105,12 +1114,14 @@ class Game {
 
   handleSlamImpact(pos, radius, damage) {
     this.cameraShake = 0.65;
+    let hitAny = false;
     for (const enemy of this.enemies) {
       if (enemy.dead) continue;
       const toEnemy = new THREE.Vector3().subVectors(enemy.pos, pos);
       toEnemy.y = 0;
       const dist = toEnemy.length();
       if (dist <= radius + enemy.radius) {
+        hitAny = true;
         const dir = dist > 0.01 ? toEnemy.normalize() : new THREE.Vector3(0, 0, 1);
         enemy.takeDamage(damage, dir, 22);
         this.spawnDamagePopup(enemy.pos, `${damage}!`, '#38bdf8');
@@ -1120,10 +1131,12 @@ class Game {
         }
       }
     }
+    if (hitAny) this.crankUp(2);
   }
 
   triggerBounceBack() {
     this.player.bounceBackRevive();
+    this.crankUp(3);
     this.progression.totalBounces++;
     this.saveProgression();
     this.checkSwordUnlocks();
@@ -1159,6 +1172,7 @@ class Game {
 
   openPerkModal() {
     this.state = 'PERK_SELECT';
+    this.isSpinningSlots = false;
     if (document.pointerLockElement) {
       document.exitPointerLock();
     }
@@ -1178,14 +1192,230 @@ class Game {
         <div class="perk-name">${perk.name}</div>
         <div class="perk-desc">${perk.desc}</div>
       `;
-      card.addEventListener('click', () => this.selectPerk(idx));
+      card.addEventListener('click', () => {
+        if (!this.isSpinningSlots) this.selectPerk(idx);
+      });
       container.appendChild(card);
+    });
+
+    // Reset the Gambler's Slot Machine UI each time the modal opens
+    const spinBtn = document.getElementById('spin-slots-btn');
+    spinBtn.disabled = false;
+    document.getElementById('slot-result').textContent = 'High-risk, high-reward spin!';
+    ['reel-0', 'reel-1', 'reel-2'].forEach((id) => {
+      const el = document.getElementById(id);
+      el.textContent = '?';
+      el.classList.remove('spinning');
     });
 
     document.getElementById('perk-screen').classList.remove('hidden');
   }
 
+  /**
+   * MFG Gambler's Jam Slot Machine!
+   * Instead of picking a safe perk, you can pull the lever [4] to roll
+   * 3 reels for a random high-stakes modifier.
+   */
+  spinSlots() {
+    if (this.state !== 'PERK_SELECT' || this.isSpinningSlots) return;
+    this.isSpinningSlots = true;
+
+    const spinBtn = document.getElementById('spin-slots-btn');
+    spinBtn.disabled = true;
+    document.querySelectorAll('.perk-card').forEach((c) => (c.disabled = true));
+
+    const symbols = ['7', '⚡', '♥', '💥', '★', '💀'];
+    const reels = [0, 1, 2].map((i) => document.getElementById(`reel-${i}`));
+    reels.forEach((r) => r.classList.add('spinning'));
+
+    // Pick each reel independently so it's a real gamble (mixed rolls, pairs, and rare triples!)
+    const landed = [
+      symbols[Math.floor(Math.random() * symbols.length)],
+      symbols[Math.floor(Math.random() * symbols.length)],
+      symbols[Math.floor(Math.random() * symbols.length)],
+    ];
+
+    const resolveSpin = ([a, b, c]) => {
+      const counts = {};
+      for (const s of [a, b, c]) counts[s] = (counts[s] || 0) + 1;
+      const triple = a === b && b === c ? a : null;
+      const pair = !triple ? Object.keys(counts).find((k) => counts[k] === 2) : null;
+
+      if (triple) {
+        if (triple === '7') {
+          return {
+            label: 'TRIPLE 7s JACKPOT! Crank 11 + 2,500 Score + 40% Dmg!',
+            apply: () => {
+              this.player.crankLevel = 11;
+              this.player.crankDecayTimer = 10.0;
+              this.score += 2500;
+              this.player.attackDamage = Math.round(this.player.attackDamage * 1.4);
+            },
+          };
+        }
+        if (triple === '♥') {
+          return {
+            label: 'TRIPLE BUNNIES! +3 Extra Bunny Sidekicks!',
+            apply: () => {
+              for (let i = 0; i < 3; i++) {
+                if (this.echoes.length < 11) {
+                  const off = new THREE.Vector3((i - 1) * 1.4, 0, 1.4);
+                  this.echoes.push(new EchoAlly(this.scene, this.particles, this.player.pos.clone().add(off), this.echoPowerMult));
+                } else {
+                  this.echoPowerMult *= 1.25;
+                }
+              }
+              for (const e of this.echoes) e.powerMult = this.echoPowerMult;
+            },
+          };
+        }
+        if (triple === '⚡') {
+          return {
+            label: 'TRIPLE BOLT! +35% Speed & 40% Faster Cooldowns!',
+            apply: () => {
+              this.player.moveSpeed *= 1.35;
+              this.player.dashMaxCooldown = Math.max(0.45, this.player.dashMaxCooldown * 0.6);
+              this.player.slamMaxCooldown = Math.max(1.5, this.player.slamMaxCooldown * 0.6);
+            },
+          };
+        }
+        if (triple === '💥') {
+          return {
+            label: 'TRIPLE BLAST! 2x Damage +12 Knockback (65% Max HP)!',
+            apply: () => {
+              this.player.attackDamage = Math.round(this.player.attackDamage * 2.0);
+              this.player.knockbackForce += 12;
+              this.player.maxHp = Math.max(45, Math.round(this.player.maxHp * 0.65));
+              this.player.hp = this.player.maxHp;
+            },
+          };
+        }
+        if (triple === '★') {
+          return {
+            label: 'TRIPLE STARS! +60 Max HP & Full Restore!',
+            apply: () => {
+              this.player.maxHp += 60;
+              this.player.hp = this.player.maxHp;
+            },
+          };
+        }
+        return {
+          label: 'CURSED TRIPLE SKULLS! +3,000 Score & Crank 11, +3 Chargers!',
+          apply: () => {
+            this.score += 3000;
+            this.player.crankLevel = 11;
+            this.player.crankDecayTimer = 10.0;
+            const waveScale = 1 + (this.wave - 1) * 0.16;
+            for (let i = 0; i < 3; i++) {
+              const ang = Math.random() * Math.PI * 2;
+              const pos = new THREE.Vector3(Math.cos(ang) * 18, 0, Math.sin(ang) * 18);
+              this.enemies.push(new Enemy(this.scene, this.particles, 'charger', pos, waveScale));
+            }
+          },
+        };
+      }
+
+      if (pair) {
+        if (pair === '7') {
+          return {
+            label: 'PAIR OF 7s! +5 Crank & +750 Score!',
+            apply: () => {
+              this.crankUp(5);
+              this.score += 750;
+            },
+          };
+        }
+        if (pair === '♥') {
+          return {
+            label: 'PAIR OF HEARTS! +1 Extra Bunny Sidekick!',
+            apply: () => {
+              if (this.echoes.length < 11) {
+                this.echoes.push(new EchoAlly(this.scene, this.particles, this.player.pos.clone().add(new THREE.Vector3(1.2, 0, 1.2)), this.echoPowerMult));
+              } else {
+                this.echoPowerMult *= 1.2;
+                for (const e of this.echoes) e.powerMult = this.echoPowerMult;
+              }
+            },
+          };
+        }
+        if (pair === '⚡') {
+          return {
+            label: 'PAIR OF BOLTS! +18% Move Speed!',
+            apply: () => {
+              this.player.moveSpeed *= 1.18;
+            },
+          };
+        }
+        if (pair === '💥') {
+          return {
+            label: 'PAIR OF BLASTS! +30% Attack Damage!',
+            apply: () => {
+              this.player.attackDamage = Math.round(this.player.attackDamage * 1.3);
+            },
+          };
+        }
+        if (pair === '★') {
+          return {
+            label: 'PAIR OF STARS! +35 Max HP!',
+            apply: () => {
+              this.player.maxHp += 35;
+              this.player.hp = this.player.maxHp;
+            },
+          };
+        }
+        return {
+          label: 'PAIR OF SKULLS! +1,000 Score, +1 Charger!',
+          apply: () => {
+            this.score += 1000;
+            const waveScale = 1 + (this.wave - 1) * 0.16;
+            const ang = Math.random() * Math.PI * 2;
+            const pos = new THREE.Vector3(Math.cos(ang) * 18, 0, Math.sin(ang) * 18);
+            this.enemies.push(new Enemy(this.scene, this.particles, 'charger', pos, waveScale));
+          },
+        };
+      }
+
+      // No match (all 3 different): real gamble = BUST! No prize.
+      return {
+        label: 'BUST! No match — you gambled and walked away empty-handed!',
+        apply: () => {},
+      };
+    };
+
+    const pick = resolveSpin(landed);
+    let ticks = 0;
+    const timer = setInterval(() => {
+      ticks++;
+      sfx.uiClick();
+      reels.forEach((r, idx) => {
+        if (ticks < 6 + idx * 3) {
+          r.textContent = symbols[Math.floor(Math.random() * symbols.length)];
+        } else {
+          r.textContent = landed[idx];
+          r.classList.remove('spinning');
+        }
+      });
+
+      if (ticks >= 14) {
+        clearInterval(timer);
+        sfx.bounceBack();
+        document.getElementById('slot-result').textContent = pick.label;
+        pick.apply();
+        this.checkSwordUnlocks();
+
+        setTimeout(() => {
+          document.getElementById('perk-screen').classList.add('hidden');
+          this.isSpinningSlots = false;
+          this.state = 'PLAYING';
+          this.tryLockPointer();
+          this.updateHUD();
+        }, 1250);
+      }
+    }, 65);
+  }
+
   selectPerk(index) {
+    if (this.isSpinningSlots) return;
     const perk = this.activePerks[index];
     if (!perk) return;
     perk.apply(this);
@@ -1201,6 +1431,13 @@ class Game {
     document.getElementById('bounce-num').textContent = this.player.bounceCount;
     document.getElementById('echo-num').textContent = this.echoes.length;
     document.getElementById('hud-sword-name').textContent = this.player.sword.name;
+
+    const crankNum = document.getElementById('crank-num');
+    const crankBox = document.getElementById('hud-crank-box');
+    if (crankNum && crankBox) {
+      crankNum.textContent = `${this.player.crankLevel}/11`;
+      crankBox.classList.toggle('cranked-11', this.player.isCrankedTo11());
+    }
 
     const hpPct = Math.max(0, (this.player.hp / this.player.maxHp) * 100);
     const hpFill = document.getElementById('hp-bar-fill');

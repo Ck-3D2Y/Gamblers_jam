@@ -45,6 +45,11 @@ export class Player {
     this.slamDamage = 52;
     this.bounceCount = 0;
 
+    // MFG Gambler's Jam ("CRANKED TO 11!"): dial goes from 1 up to 11 on hits,
+    // slams, and Bounce Backs. At 11 you get max speed, damage, and knockback!
+    this.crankLevel = 1;
+    this.crankDecayTimer = 0;
+
     // Movement & Action state
     this.onGround = true;
     // Double jump. Refilled whenever we land.
@@ -88,28 +93,29 @@ export class Player {
     this.bodyPivot.position.y = 0.82;
     this.group.add(this.bodyPivot);
 
-    // Hedgehog palette matched to the character drawing + Harvest rust tones.
+    // Card-Shark Mobster palette matched to the MFG Gambler's Jam banner!
     // `bodyMat` is kept on `this` so invulnerability frames can flash it.
     this.bodyMat = retroMat({
-      color: 0xffb49a,
-      emissive: 0x5a2414,
-      emissiveIntensity: 0.14,
+      color: 0xf5f2eb,
+      emissive: 0x3a3248,
+      emissiveIntensity: 0.12,
     });
-    const quillMat = retroMat({ color: 0xa8421b });
-    const quillDarkMat = retroMat({ color: 0x823012 });
-    const cheekMat = retroMat({ color: 0xf48466 });
-    const noseMat = retroMat({ color: 0xe86f4c });
-    const eyeMat = new THREE.MeshBasicMaterial({ color: 0x4a2012 });
+    const hatMat = retroMat({ color: 0x4b4e57 });
+    const hatBandMat = retroMat({ color: 0x1e1f24 });
+    const eyeMat = new THREE.MeshBasicMaterial({ color: 0x111116 });
+    const cigarMat = retroMat({ color: 0x6e3d24 });
+    const emberMat = new THREE.MeshBasicMaterial({ color: 0xff6b2b });
+    const cardMat = retroMat({ color: 0xd9384a });
 
-    // Left & Right Chubby Feet (pivoted at hip so they swing when running)
+    // Left & Right White Stubby Legs (pivoted at hip so they swing when running)
     const buildLeg = (side) => {
       const hip = new THREE.Group();
-      hip.position.set(side * 0.28, -0.44, 0.12);
+      hip.position.set(side * 0.24, -0.44, 0);
 
-      const foot = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.24, 0.36), this.bodyMat);
-      foot.position.set(0, -0.24, 0.04);
-      foot.castShadow = true;
-      hip.add(foot);
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.42, 0.3), this.bodyMat);
+      leg.position.set(0, -0.18, 0.03);
+      leg.castShadow = true;
+      hip.add(leg);
 
       this.bodyPivot.add(hip);
       return hip;
@@ -118,123 +124,93 @@ export class Player {
     this.leftLeg = buildLeg(-1);
     this.rightLeg = buildLeg(1);
 
-    // Plump Round Hedgehog Body (8x6 low-poly sphere for a chunky retro silhouette)
-    const bodyGeo = new THREE.SphereGeometry(0.62, 8, 6);
-    const torso = new THREE.Mesh(bodyGeo, this.bodyMat);
-    torso.scale.set(1.06, 1.1, 0.94);
-    torso.position.y = 0.06;
+    // Chunky White Bean Torso & Head (8-sided cylinder + dome so he matches the banner!)
+    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.54, 0.96, 8), this.bodyMat);
+    torso.position.y = 0.04;
     torso.castShadow = true;
     this.bodyPivot.add(torso);
 
-    // Spiky Rust-Brown Quills fanning out behind & above the body
-    const spikeGeo = new THREE.ConeGeometry(0.25, 0.56, 5);
-    // Outer ring of 9 quills framing the whole silhouette (visible from front & back!)
-    for (let i = 0; i < 9; i++) {
-      const angle = ((i - 4) / 4) * (Math.PI * 0.62);
-      const spike = new THREE.Mesh(spikeGeo, i % 2 === 0 ? quillMat : quillDarkMat);
-      spike.position.set(
-        Math.sin(angle) * 0.62,
-        0.16 + Math.cos(angle) * 0.56,
-        -0.32
-      );
-      spike.rotation.z = -angle;
-      spike.rotation.x = -0.35;
-      spike.castShadow = true;
-      this.bodyPivot.add(spike);
-    }
-    // Back cluster of quills so the hedgehog looks properly spiky from behind in gameplay
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * Math.PI * 2;
-      const backSpike = new THREE.Mesh(spikeGeo, i % 2 === 0 ? quillDarkMat : quillMat);
-      backSpike.position.set(
-        Math.cos(a) * 0.34,
-        0.08 + Math.sin(a) * 0.34,
-        -0.52
-      );
-      backSpike.rotation.x = -Math.PI * 0.52;
-      backSpike.rotation.z = -Math.cos(a) * 0.3;
-      backSpike.castShadow = true;
-      this.bodyPivot.add(backSpike);
-    }
-
-    // Face & Ears Group
+    // Head Group (seamless white bean top + fedora hat + stern brows)
     this.headGroup = new THREE.Group();
-    this.headGroup.position.set(0, 0.22, 0.04);
+    this.headGroup.position.set(0, 0.52, 0);
 
-    // Round Ears + Darker Inner Ears
+    const headDome = new THREE.Mesh(new THREE.SphereGeometry(0.46, 8, 6), this.bodyMat);
+    headDome.scale.set(1, 0.95, 0.96);
+    headDome.castShadow = true;
+    this.headGroup.add(headDome);
+
+    // Dark Grey Fedora Hat (wide brim + dark band + creased crown)
+    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.76, 0.08, 8), hatMat);
+    brim.position.set(0, 0.3, 0.02);
+    brim.rotation.z = 0.06;
+    brim.castShadow = true;
+    this.headGroup.add(brim);
+
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.49, 0.1, 8), hatBandMat);
+    band.position.set(0, 0.38, 0.02);
+    band.rotation.z = 0.06;
+    this.headGroup.add(band);
+
+    const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.46, 0.34, 8), hatMat);
+    crown.position.set(0, 0.56, 0.02);
+    crown.rotation.z = 0.06;
+    crown.castShadow = true;
+    this.headGroup.add(crown);
+
+    // Stern Angry Eyebrows + Sharp Eyes
     for (const side of [-1, 1]) {
-      const ear = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.1, 7), this.bodyMat);
-      ear.rotation.x = Math.PI / 2;
-      ear.position.set(side * 0.36, 0.44, 0.12);
-      ear.castShadow = true;
-      this.headGroup.add(ear);
+      const eye = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.07, 0.05), eyeMat);
+      eye.position.set(side * 0.16, 0.08, 0.43);
+      this.headGroup.add(eye);
 
-      const innerEar = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.11, 6), cheekMat);
-      innerEar.rotation.x = Math.PI / 2;
-      innerEar.position.set(side * 0.36, 0.44, 0.14);
-      this.headGroup.add(innerEar);
+      const brow = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.05, 0.06), eyeMat);
+      brow.position.set(side * 0.16, 0.14, 0.44);
+      brow.rotation.z = side * -0.28;
+      this.headGroup.add(brow);
     }
 
-    // Happy Squinting `> <` Eyes
-    for (const side of [-1, 1]) {
-      const eyeGroup = new THREE.Group();
-      eyeGroup.position.set(side * 0.23, 0.12, 0.53);
+    // Little Cigar Stub in the corner of his mouth
+    const cigar = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.055, 0.28, 6), cigarMat);
+    cigar.rotation.x = Math.PI / 2;
+    cigar.rotation.z = -0.35;
+    cigar.position.set(-0.22, -0.08, 0.48);
+    this.headGroup.add(cigar);
 
-      const topBar = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.04, 0.04), eyeMat);
-      topBar.rotation.z = side * 0.25;
-      topBar.position.y = 0.025;
-
-      const botBar = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.04, 0.04), eyeMat);
-      botBar.rotation.z = -side * 0.25;
-      botBar.position.y = -0.025;
-
-      eyeGroup.add(topBar, botBar);
-      this.headGroup.add(eyeGroup);
-    }
-
-    // Rosy Cheeks
-    for (const side of [-1, 1]) {
-      const cheek = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.05, 6), cheekMat);
-      cheek.rotation.x = Math.PI / 2;
-      cheek.position.set(side * 0.31, -0.02, 0.51);
-      this.headGroup.add(cheek);
-    }
-
-    // Cute Triangle Nose
-    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.12, 3), noseMat);
-    nose.rotation.x = Math.PI;
-    nose.position.set(0, 0.06, 0.56);
-    this.headGroup.add(nose);
+    const ember = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.05), emberMat);
+    ember.position.set(-0.27, -0.1, 0.61);
+    this.headGroup.add(ember);
 
     this.bodyPivot.add(this.headGroup);
 
-    // Left Stubby Arm + Paw
+    // Left Arm holding a fan of Red Playing Cards!
     this.leftArm = new THREE.Group();
-    this.leftArm.position.set(-0.56, 0.16, 0.12);
-    const lArmMesh = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.34, 0.18), this.bodyMat);
-    lArmMesh.position.y = -0.14;
+    this.leftArm.position.set(-0.54, 0.2, 0.08);
+    const lArmMesh = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.48, 0.2), this.bodyMat);
+    lArmMesh.position.y = -0.2;
     lArmMesh.castShadow = true;
-    const lPaw = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.18, 0.22), this.bodyMat);
-    lPaw.position.y = -0.32;
-    this.leftArm.add(lArmMesh, lPaw);
+    this.leftArm.add(lArmMesh);
+
+    for (let i = -1; i <= 1; i++) {
+      const card = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.22, 0.03), cardMat);
+      card.position.set(i * 0.06, -0.44, 0.12);
+      card.rotation.z = i * -0.22;
+      this.leftArm.add(card);
+    }
     this.bodyPivot.add(this.leftArm);
 
-    // Right Stubby Arm + Sword Paw
+    // Right Arm + Weapon Hand
     // Rotation order YXZ so the swing (Y) happens around the body first and
     // the raise (X) is applied on top. With the default XYZ the swing arc
     // tilts weirdly when the arm is raised.
     this.rightArm = new THREE.Group();
     this.rightArm.rotation.order = 'YXZ';
-    this.rightArm.position.set(0.56, 0.16, 0.12);
+    this.rightArm.position.set(0.54, 0.2, 0.08);
     const rArmMesh = lArmMesh.clone();
-    const rPaw = lPaw.clone();
-    this.rightArm.add(rArmMesh, rPaw);
+    this.rightArm.add(rArmMesh);
 
-    // Weapon Pivot attached to Right Paw
-    // The sword model gets swapped in and out of this (see equipSword), so
-    // changing swords never touches the arm itself.
+    // Weapon Pivot attached to Right Hand
     this.weaponPivot = new THREE.Group();
-    this.weaponPivot.position.set(0, -0.32, 0.1);
+    this.weaponPivot.position.set(0, -0.42, 0.1);
     this.rightArm.add(this.weaponPivot);
     this.bodyPivot.add(this.rightArm);
 
@@ -317,8 +293,9 @@ export class Player {
     this.rightLeg.rotation.x = -0.06;
     this.rightLeg.rotation.z = 0.08;
 
-    this.leftArm.rotation.x = -0.25;
-    this.leftArm.rotation.z = -2.15 + Math.sin(time * 3.0) * 0.08;
+    // Cool card-shark lobby stance: left hand holds the red cards out, right hand holds the weapon
+    this.leftArm.rotation.x = -0.45;
+    this.leftArm.rotation.z = 0.22 + Math.sin(time * 2.6) * 0.05;
 
     // Right arm holds the sword angled up & out so the entire blade is framed on screen
     this.rightArm.rotation.x = -0.65 + Math.sin(time * 2.2) * 0.04;
@@ -345,6 +322,8 @@ export class Player {
     this.slamRadius = 6.8;
     this.slamDamage = 52;
     this.bounceCount = 0;
+    this.crankLevel = 1;
+    this.crankDecayTimer = 0;
     this.dashCooldown = 0;
     this.slamCooldown = 0;
     this.invulnTimer = 0;
@@ -413,21 +392,40 @@ export class Player {
     return true;
   }
 
+  isCrankedTo11() {
+    return this.crankLevel >= 11;
+  }
+
+  /**
+   * Turns the overdrive dial up (capped at 11). Returns true the instant
+   * we hit 11 so main.js can fire the "CRANKED TO 11!" banner.
+   */
+  addCrank(amount = 1) {
+    const was11 = this.crankLevel >= 11;
+    this.crankLevel = Math.min(11, this.crankLevel + amount);
+    this.crankDecayTimer = 4.8;
+    return !was11 && this.crankLevel >= 11;
+  }
+
   attack(enemies, onHitCallback) {
     if (this.attackCooldown > 0 || this.isSlamming) return;
     const stats = this.sword.stats;
-    this.attackCooldown = stats.cooldown;
+    const cranked11 = this.isCrankedTo11();
+    this.attackCooldown = stats.cooldown * (cranked11 ? 0.72 : 1);
     this.attackAnimTimer = 0.22;
     sfx.swing();
 
     // Facing direction from yaw (yaw 0 = +Z, matching atan2(x, z) elsewhere).
     const forward = new THREE.Vector3(Math.sin(this.facingYaw), 0, Math.cos(this.facingYaw));
     let hitAny = false;
-    // Final numbers = player stats (which upgrades change) combined with
-    // the equipped sword's modifiers.
-    const effectiveRange = stats.range;
-    const effectiveDamage = Math.round(this.attackDamage * stats.damageMult);
-    const effectiveKnockback = this.knockbackForce + stats.knockbackBonus;
+    // Final numbers = player stats + sword modifiers + Cranked-to-11 overdrive!
+    const crankMult = 1 + (this.crankLevel - 1) * 0.06;
+    const effectiveRange = stats.range * (cranked11 ? 1.2 : 1);
+    const effectiveDamage = Math.round(this.attackDamage * stats.damageMult * crankMult);
+    const effectiveKnockback = this.knockbackForce + stats.knockbackBonus + (this.crankLevel - 1) * 1.1;
+    if (this.slashMesh) {
+      this.slashMesh.scale.setScalar(cranked11 ? 1.35 : 1);
+    }
 
     for (const enemy of enemies) {
       if (enemy.dead) continue;
@@ -502,6 +500,15 @@ export class Player {
     this.invulnTimer = Math.max(0, this.invulnTimer - dt);
     this.slamImpactFlash = Math.max(0, this.slamImpactFlash - dt);
 
+    // Slowly cool the Crank dial down if you haven't landed a hit in a bit.
+    if (this.crankLevel > 1) {
+      this.crankDecayTimer -= dt;
+      if (this.crankDecayTimer <= 0) {
+        this.crankLevel--;
+        this.crankDecayTimer = 2.6;
+      }
+    }
+
     // Horizontal movement
     // During a dash we just override velocity (no steering). Otherwise we
     // lerp toward the target velocity, which gives a bit of
@@ -512,7 +519,8 @@ export class Player {
       this.vel.x = this.dashDir.x * 28;
       this.vel.z = this.dashDir.z * 28;
     } else {
-      const effectiveSpeed = this.moveSpeed * this.sword.stats.speedMult * (this.isSlamming ? 1.25 : 1);
+      const crankSpeed = this.isCrankedTo11() ? 1.22 : 1;
+      const effectiveSpeed = this.moveSpeed * this.sword.stats.speedMult * crankSpeed * (this.isSlamming ? 1.25 : 1);
       const targetVx = moveInput.x * effectiveSpeed;
       const targetVz = moveInput.z * effectiveSpeed;
       const accel = this.onGround ? 14 : 8;
@@ -728,8 +736,8 @@ export class Player {
       this.bodyMat.emissive.setHex(0xfacc15);
       this.bodyMat.emissiveIntensity = Math.sin(performance.now() * 0.03) > 0 ? 0.85 : 0.25;
     } else {
-      this.bodyMat.emissive.setHex(0x5a2414);
-      this.bodyMat.emissiveIntensity = 0.14;
+      this.bodyMat.emissive.setHex(0x3a3248);
+      this.bodyMat.emissiveIntensity = 0.12;
     }
 
     // Right Arm & Sword Swing Animation

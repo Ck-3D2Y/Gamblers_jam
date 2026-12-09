@@ -119,152 +119,87 @@ export class Enemy {
       hornR.position.x = 0.34;
       this.group.add(hornL, hornR);
     } else if (this.type === 'boss' || this.type === 'rare_boss') {
-      // Retro 3D Pirate Raccoon Boss (inspired by the Hack Club pirate raccoon!)
+      // Wide-Eyed Purple Witch Boss from the MFG Gambler's Jam banner!
       const isRare = this.type === 'rare_boss';
       const s = isRare ? 1.52 : 1.38;
 
-      const furLightMat = retroMat({ color: 0xd8d2cf });
-      const furDarkMat = retroMat({ color: 0x3e3a3d });
-      const furMidMat = retroMat({ color: 0x8e888a });
-      const pantsMat = retroMat({ color: 0x8b4a26 });
-      const vestMat = retroMat({ color: 0x3a3a42 });
-      const hatMat = retroMat({ color: 0x14141a });
+      const skinMat = retroMat({ color: 0xf5e8d8 });
+      const hairMat = retroMat({ color: 0xe5987b });
+      const hatMat = retroMat({ color: isRare ? 0xfacc15 : 0x9b59b6 });
+      const hatBandMat = retroMat({ color: 0x4a235a });
+      const darkLineMat = new THREE.MeshBasicMaterial({ color: 0x1a1220 });
+      const mugMat = retroMat({ color: 0x6e3d24 });
       const goldMat = retroMat({ color: 0xffbd01, emissive: 0x78350f, emissiveIntensity: 0.35 });
-      const tongueMat = retroMat({ color: 0xd95f68 });
-      const bladeMat = retroMat({ color: 0xdbe2ea });
 
-      // `this.mat` is the pirate coat (crimson for normal boss, gold for rare boss)
-      this.mat.color.setHex(isRare ? 0xfacc15 : 0xb22222);
-      this.mat.emissive.setHex(isRare ? 0x92400e : 0x5c110d);
+      // `this.mat` is the purple witch robe (gold-trimmed for rare boss)
+      this.mat.color.setHex(isRare ? 0xd4a017 : 0x7d3c98);
+      this.mat.emissive.setHex(isRare ? 0x78350f : 0x3b184a);
 
-      // Chunky Pants Legs + Dark Raccoon Paws
-      for (const side of [-1, 1]) {
-        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.42 * s, 0.65 * s, 0.44 * s), pantsMat);
-        leg.position.set(side * 0.38 * s, 0.42 * s, 0);
-        leg.castShadow = true;
-        this.group.add(leg);
+      // Tapered Witch Robe Body
+      const robe = new THREE.Mesh(new THREE.CylinderGeometry(0.62 * s, 1.05 * s, 1.65 * s, 8), this.mat);
+      robe.position.y = 0.85 * s;
+      robe.castShadow = true;
+      this.group.add(robe);
 
-        const paw = new THREE.Mesh(new THREE.BoxGeometry(0.44 * s, 0.2 * s, 0.54 * s), furDarkMat);
-        paw.position.set(side * 0.38 * s, 0.1 * s, 0.08 * s);
-        paw.castShadow = true;
-        this.group.add(paw);
-      }
-
-      // Vest + Red Pirate Coat + Belt
-      const vest = new THREE.Mesh(new THREE.BoxGeometry(1.02 * s, 1.05 * s, 0.72 * s), vestMat);
-      vest.position.set(0, 1.25 * s, 0.04 * s);
-      vest.castShadow = true;
-      this.group.add(vest);
-
-      // Coat panels wrapping left, right, and back
-      const coatBack = new THREE.Mesh(new THREE.BoxGeometry(1.18 * s, 1.22 * s, 0.48 * s), this.mat);
-      coatBack.position.set(0, 1.18 * s, -0.18 * s);
-      coatBack.castShadow = true;
-      this.group.add(coatBack);
+      // Wavy Peach/Ginger Hair Framing the Head
+      const hairBack = new THREE.Mesh(new THREE.BoxGeometry(1.38 * s, 1.05 * s, 0.55 * s), hairMat);
+      hairBack.position.set(0, 1.98 * s, -0.14 * s);
+      hairBack.castShadow = true;
+      this.group.add(hairBack);
 
       for (const side of [-1, 1]) {
-        const coatSide = new THREE.Mesh(new THREE.BoxGeometry(0.32 * s, 1.18 * s, 0.76 * s), this.mat);
-        coatSide.position.set(side * 0.48 * s, 1.2 * s, 0);
-        coatSide.castShadow = true;
-        this.group.add(coatSide);
+        const hairSide = new THREE.Mesh(new THREE.BoxGeometry(0.32 * s, 0.92 * s, 0.5 * s), hairMat);
+        hairSide.position.set(side * 0.58 * s, 1.9 * s, 0.05 * s);
+        this.group.add(hairSide);
       }
 
-      // Belt & Gold Buckle
-      const belt = new THREE.Mesh(new THREE.BoxGeometry(1.08 * s, 0.18 * s, 0.78 * s), pantsMat);
-      belt.position.set(0, 0.85 * s, 0.04 * s);
-      this.group.add(belt);
-
-      const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.24 * s, 0.22 * s, 0.08 * s), goldMat);
-      buckle.position.set(0, 0.85 * s, 0.44 * s);
-      this.group.add(buckle);
-
-      // Gold Coat Buttons
-      for (let i = 0; i < 3; i++) {
-        const btn = new THREE.Mesh(new THREE.BoxGeometry(0.1 * s, 0.1 * s, 0.06 * s), goldMat);
-        btn.position.set(-0.26 * s, (1.02 + i * 0.22) * s, 0.42 * s);
-        this.group.add(btn);
-      }
-
-      // Striped Raccoon Tail curving up behind
-      for (let i = 0; i < 4; i++) {
-        const seg = new THREE.Mesh(
-          new THREE.BoxGeometry((0.36 - i * 0.04) * s, 0.34 * s, 0.36 * s),
-          i % 2 === 0 ? furDarkMat : furMidMat
-        );
-        seg.position.set(0, (0.45 + i * 0.26) * s, (-0.52 - i * 0.2) * s);
-        seg.rotation.x = 0.45;
-        seg.castShadow = true;
-        this.group.add(seg);
-      }
-
-      // Raccoon Head + Bandit Mask + Eyepatch + Tongue
+      // Pale Face + Huge Wide-Eyed Stare + Grimace
       const headGroup = new THREE.Group();
-      headGroup.position.set(0, 2.15 * s, 0.08 * s);
+      headGroup.position.set(0, 2.08 * s, 0.08 * s);
 
-      const head = new THREE.Mesh(new THREE.BoxGeometry(0.95 * s, 0.78 * s, 0.82 * s), furLightMat);
-      head.castShadow = true;
-      headGroup.add(head);
+      const face = new THREE.Mesh(new THREE.BoxGeometry(0.84 * s, 0.82 * s, 0.72 * s), skinMat);
+      face.castShadow = true;
+      headGroup.add(face);
 
-      // Round Raccoon Ears
+      // Giant Round White Eyes + Tiny Pupils (unhinged Gambler's Jam witch stare!)
       for (const side of [-1, 1]) {
-        const ear = new THREE.Mesh(new THREE.BoxGeometry(0.28 * s, 0.28 * s, 0.14 * s), furDarkMat);
-        ear.position.set(side * 0.42 * s, 0.36 * s, -0.05 * s);
-        ear.rotation.z = side * -0.25;
-        headGroup.add(ear);
+        const sclera = new THREE.Mesh(new THREE.BoxGeometry(0.26 * s, 0.28 * s, 0.08 * s), glowMat);
+        sclera.position.set(side * 0.2 * s, 0.14 * s, 0.36 * s);
+        headGroup.add(sclera);
+
+        const pupil = new THREE.Mesh(new THREE.BoxGeometry(0.08 * s, 0.08 * s, 0.1 * s), darkLineMat);
+        pupil.position.set(side * 0.2 * s, 0.14 * s, 0.37 * s);
+        headGroup.add(pupil);
       }
 
-      // Dark Bandit Mask
-      const mask = new THREE.Mesh(new THREE.BoxGeometry(0.86 * s, 0.28 * s, 0.1 * s), furDarkMat);
-      mask.position.set(0, 0.06 * s, 0.39 * s);
-      headGroup.add(mask);
-
-      // Eyepatch over right eye + strap
-      const patch = new THREE.Mesh(new THREE.BoxGeometry(0.28 * s, 0.26 * s, 0.06 * s), hatMat);
-      patch.position.set(-0.22 * s, 0.08 * s, 0.44 * s);
-      headGroup.add(patch);
-
-      const strap = new THREE.Mesh(new THREE.BoxGeometry(0.98 * s, 0.06 * s, 0.86 * s), hatMat);
-      strap.position.set(0, 0.16 * s, 0.02 * s);
-      strap.rotation.z = 0.28;
-      headGroup.add(strap);
-
-      // Glowing/White Wink Eye on the unpatched side
-      const eye = new THREE.Mesh(new THREE.BoxGeometry(0.1 * s, 0.12 * s, 0.06 * s), glowMat);
-      eye.position.set(0.22 * s, 0.08 * s, 0.44 * s);
-      headGroup.add(eye);
-
-      // Snout, Nose & Pink Tongue
-      const nose = new THREE.Mesh(new THREE.BoxGeometry(0.16 * s, 0.11 * s, 0.1 * s), hatMat);
-      nose.position.set(0, -0.1 * s, 0.45 * s);
+      // Nose & Stern Mouth Line
+      const nose = new THREE.Mesh(new THREE.BoxGeometry(0.14 * s, 0.24 * s, 0.12 * s), skinMat);
+      nose.position.set(0, 0.0, 0.4 * s);
       headGroup.add(nose);
 
-      const tongue = new THREE.Mesh(new THREE.BoxGeometry(0.14 * s, 0.14 * s, 0.08 * s), tongueMat);
-      tongue.position.set(0.06 * s, -0.26 * s, 0.44 * s);
-      headGroup.add(tongue);
+      const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.36 * s, 0.06 * s, 0.06 * s), darkLineMat);
+      mouth.position.set(0, -0.22 * s, 0.37 * s);
+      headGroup.add(mouth);
 
-      // Pirate Tricorne Hat + Yellow Trim + Skull Emblem
-      const hatBrim = new THREE.Mesh(new THREE.BoxGeometry(1.36 * s, 0.18 * s, 1.05 * s), hatMat);
-      hatBrim.position.set(0, 0.46 * s, 0);
-      hatBrim.rotation.z = 0.08;
-      headGroup.add(hatBrim);
+      // Big Pointy Purple Witch Hat
+      const brim = new THREE.Mesh(new THREE.CylinderGeometry(1.12 * s, 1.18 * s, 0.12 * s, 8), hatMat);
+      brim.position.set(0, 0.44 * s, 0);
+      brim.castShadow = true;
+      headGroup.add(brim);
 
-      const hatTrim = new THREE.Mesh(new THREE.BoxGeometry(1.4 * s, 0.06 * s, 1.09 * s), goldMat);
-      hatTrim.position.set(0, 0.54 * s, 0);
-      hatTrim.rotation.z = 0.08;
-      headGroup.add(hatTrim);
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.56 * s, 0.58 * s, 0.14 * s, 8), hatBandMat);
+      band.position.set(0, 0.54 * s, 0);
+      headGroup.add(band);
 
-      const hatCrown = new THREE.Mesh(new THREE.BoxGeometry(0.76 * s, 0.34 * s, 0.68 * s), hatMat);
-      hatCrown.position.set(0, 0.68 * s, -0.04 * s);
-      hatCrown.rotation.z = 0.08;
-      headGroup.add(hatCrown);
-
-      const skull = new THREE.Mesh(new THREE.BoxGeometry(0.22 * s, 0.2 * s, 0.08 * s), glowMat);
-      skull.position.set(0, 0.66 * s, 0.32 * s);
-      headGroup.add(skull);
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(0.54 * s, 1.15 * s, 7), hatMat);
+      cone.position.set(-0.08 * s, 1.08 * s, -0.04 * s);
+      cone.rotation.z = 0.16;
+      cone.castShadow = true;
+      headGroup.add(cone);
 
       this.group.add(headGroup);
 
-      // Orbiting Gold Rune Ring (keeps boss readable as a boss!)
+      // Orbiting Gold Rune Ring
       const haloRing = new THREE.Mesh(
         new THREE.TorusGeometry(1.45 * s, 0.06 * s, 5, 10),
         new THREE.MeshBasicMaterial({ color: 0xffbd01 })
@@ -274,38 +209,43 @@ export class Enemy {
       this.spinRing = haloRing;
       this.group.add(haloRing);
 
-      // Articulated Pirate Arms + Cutlass on Right Paw
-      const buildPirateArm = (side) => {
+      // Articulated Witch Arms (holding a mug + magic staff!)
+      const buildWitchArm = (side) => {
         const pivot = new THREE.Group();
-        pivot.position.set(side * 0.78 * s, 1.62 * s, 0.05 * s);
+        pivot.position.set(side * 0.72 * s, 1.55 * s, 0.08 * s);
 
-        const sleeve = new THREE.Mesh(new THREE.BoxGeometry(0.32 * s, 0.68 * s, 0.32 * s), this.mat);
+        const sleeve = new THREE.Mesh(new THREE.BoxGeometry(0.28 * s, 0.65 * s, 0.28 * s), this.mat);
         sleeve.position.y = -0.3 * s;
         sleeve.castShadow = true;
         pivot.add(sleeve);
 
-        const paw = new THREE.Mesh(new THREE.BoxGeometry(0.28 * s, 0.24 * s, 0.28 * s), furDarkMat);
-        paw.position.y = -0.7 * s;
-        pivot.add(paw);
+        const hand = new THREE.Mesh(new THREE.BoxGeometry(0.24 * s, 0.2 * s, 0.24 * s), skinMat);
+        hand.position.y = -0.68 * s;
+        pivot.add(hand);
 
-        if (side === 1) {
-          // Chunky Retro Cutlass
-          const guard = new THREE.Mesh(new THREE.BoxGeometry(0.14 * s, 0.14 * s, 0.42 * s), pantsMat);
-          guard.position.set(0, -0.72 * s, 0.26 * s);
-          pivot.add(guard);
+        if (side === -1) {
+          // Her signature coffee mug from the banner!
+          const mug = new THREE.Mesh(new THREE.CylinderGeometry(0.18 * s, 0.16 * s, 0.3 * s, 6), mugMat);
+          mug.position.set(0, -0.68 * s, 0.25 * s);
+          pivot.add(mug);
+        } else {
+          // Chunky Magic Staff
+          const staff = new THREE.Mesh(new THREE.CylinderGeometry(0.06 * s, 0.06 * s, 1.6 * s, 6), mugMat);
+          staff.rotation.x = Math.PI / 2;
+          staff.position.set(0, -0.68 * s, 0.65 * s);
+          pivot.add(staff);
 
-          const blade = new THREE.Mesh(new THREE.BoxGeometry(0.08 * s, 0.22 * s, 1.25 * s), bladeMat);
-          blade.position.set(0, -0.72 * s, 0.92 * s);
-          blade.castShadow = true;
-          pivot.add(blade);
+          const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.2 * s, 0), goldMat);
+          orb.position.set(0, -0.68 * s, 1.48 * s);
+          pivot.add(orb);
         }
 
         this.group.add(pivot);
         return pivot;
       };
 
-      this.leftArm = buildPirateArm(-1);
-      this.rightArm = buildPirateArm(1);
+      this.leftArm = buildWitchArm(-1);
+      this.rightArm = buildWitchArm(1);
 
       // Overhead Health Bar
       const barWidth = 1.6 * s;
@@ -313,7 +253,7 @@ export class Enemy {
         new THREE.PlaneGeometry(barWidth, 0.18),
         new THREE.MeshBasicMaterial({ color: 0x09090d, side: THREE.DoubleSide })
       );
-      bgPlane.position.y = 3.15 * s;
+      bgPlane.position.y = 3.65 * s;
 
       const fillPlane = new THREE.Mesh(
         new THREE.PlaneGeometry(barWidth - 0.06, 0.12),
